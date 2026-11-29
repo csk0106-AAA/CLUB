@@ -65,8 +65,10 @@ export function Md({ text }: { text: string }) {
       {text.split("\n").map((line, i) => {
         const t = line.trim();
         if (!t) return <div key={i} style={{ height: 4 }} />;
-        if (/^#{1,2}\s/.test(t)) return <b key={i} style={{ font: `700 ${fs(17)} var(--display)`, marginTop: 6 }}>{t.replace(/^#+\s*/, "")}</b>;
-        if (/^#{3,}\s/.test(t)) return <b key={i} style={{ fontSize: fs(15), marginTop: 4 }}>{t.replace(/^#+\s*/, "")}</b>;
+        // 제목은 크게·굵게 구분: ## 큰 제목(아래 줄), ### 중간 제목, **한 줄 전체** 소제목
+        if (/^#{1,2}\s/.test(t)) return <b key={i} style={{ display: "block", font: `800 ${fs(21)}/1.4 var(--display)`, marginTop: 18, paddingBottom: 6, borderBottom: "2px solid var(--line)" }}>{t.replace(/^#+\s*/, "").replace(/\*\*/g, "")}</b>;
+        if (/^#{3,}\s/.test(t)) return <b key={i} style={{ display: "block", font: `800 ${fs(18)}/1.45 var(--display)`, marginTop: 12 }}>{t.replace(/^#+\s*/, "").replace(/\*\*/g, "")}</b>;
+        if (/^\*\*[^*]+\*\*:?$/.test(t)) return <b key={i} style={{ display: "block", fontSize: fs(16), fontWeight: 800, marginTop: 6 }}>{t.replace(/\*\*/g, "")}</b>;
         if (/^[-*·]\s/.test(t)) return <div key={i} style={{ paddingLeft: 14, textIndent: -10 }}>· {t.replace(/^[-*·]\s*/, "").replace(/\*\*/g, "")}</div>;
         return <p key={i} style={{ margin: 0 }}>{t.replace(/\*\*/g, "")}</p>;
       })}
@@ -103,6 +105,58 @@ export function downloadReading(info: SajuInfo | null | undefined, md: string) {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+// 나만 보는 풀이를 PDF 로: 새 창에 인쇄용으로 열고 바로 인쇄 창을 띄운다(“PDF로 저장”을 고르면 된다). 서버를 거치지 않는다.
+//  제목(##·###·**한 줄**)은 크게·굵게 구분한다.
+export function printReading(info: SajuInfo | null | undefined, md: string) {
+  const w = window.open("", "_blank");
+  if (!w) { window.alert("새 창이 막혔어요. 브라우저에서 이 사이트의 팝업을 허용해 주세요."); return; }
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const head: string[] = [];
+  if (info) {
+    head.push(
+      `<h2>내가 입력한 정보</h2>`,
+      `<p>성별: ${esc(info.gender)}</p>`,
+      `<p>생년월일: ${info.calendar === "lunar" ? "음력" : "양력"} ${esc(ymd(info.date))}${info.leap ? " (윤달)" : ""}${info.calendar === "lunar" ? ` / 양력 ${esc(ymd(info.solarDate))}` : ""}</p>`,
+      `<p>태어난 시간: ${esc(info.time ?? "모름")}</p>`,
+      `<h2>사주 원국</h2>`,
+      ...info.pillars.map((p) => `<p>${esc(`${p.label}: ${p.ganZhi}(${p.ko}) · 오행 ${p.wuxing} · ${p.tenGod}`)}</p>`),
+      `<p>일간(나): ${esc(info.dayMaster)}</p>`,
+      `<p>오행 분포: ${esc(Object.entries(info.elements).map(([k, v]) => `${k} ${v}`).join(", "))}</p>`,
+      `<p>대운: ${esc(info.daeun.map((d) => `${d.age}세 ${d.ko}`).join(" · "))}</p>`,
+    );
+  }
+  const body = md.split("\n").map((line) => {
+    const t = line.trim();
+    if (!t) return "";
+    const plain = esc(t.replace(/^#+\s*/, "").replace(/\*\*/g, ""));
+    if (/^#{1,2}\s/.test(t)) return `<h2>${plain}</h2>`;
+    if (/^#{3,}\s/.test(t)) return `<h3>${plain}</h3>`;
+    if (/^\*\*[^*]+\*\*:?$/.test(t)) return `<h4>${plain}</h4>`;
+    if (/^[-*·]\s/.test(t)) return `<p class="li">· ${esc(t.replace(/^[-*·]\s*/, "").replace(/\*\*/g, ""))}</p>`;
+    return `<p>${plain}</p>`;
+  }).join("");
+  w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>나의 생애주기 명리 풀이</title>
+<style>
+@page { size: A4; margin: 18mm; }
+body { margin: 0; padding: 24px 18px; color: #111; background: #fff; font: 15px/1.8 "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+.page { max-width: 720px; margin: 0 auto; }
+h1 { font-size: 26px; font-weight: 800; margin: 0 0 4px; }
+.sub { color: #555; font-size: 13px; margin: 0 0 18px; }
+h2 { font-size: 21px; font-weight: 800; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 2px solid #222; break-after: avoid; }
+h3 { font-size: 18px; font-weight: 800; margin: 18px 0 6px; break-after: avoid; }
+h4 { font-size: 16px; font-weight: 800; margin: 12px 0 2px; break-after: avoid; }
+p { margin: 3px 0; } p.li { padding-left: 14px; text-indent: -10px; }
+.tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.tools button { font: 700 14px sans-serif; padding: 8px 16px; border-radius: 8px; border: 1px solid #333; background: #333; color: #fff; cursor: pointer; }
+@media print { body { padding: 0; } .tools { display: none; } }
+</style></head><body><div class="page">
+<div class="tools"><button type="button" onclick="window.print()">PDF로 저장 · 인쇄</button></div>
+<h1>나의 생애주기 명리 풀이</h1><p class="sub">나만 보는 풀이예요. 인쇄 창에서 “PDF로 저장”을 고르면 파일로 저장돼요.</p>
+${head.join("")}${info ? "<h2>풀이</h2>" : ""}${body}
+</div><script>setTimeout(function(){ window.print(); }, 400);</script></body></html>`);
+  w.document.close();
 }
 
 // 입력 정보를 보관하기 전에 만든 풀이
@@ -340,9 +394,10 @@ export function SajuPanel({ aid, r, canWrite, published = false, onChanged, base
         <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 12 }}>
           {r.sajuInfo ? <SajuInfoView info={r.sajuInfo} /> : <OldReadingNote />}
           <Md text={r.readingMd} />
-          <button className="btn white" type="button" style={{ width: "auto", alignSelf: "flex-start", minHeight: 46, fontSize: fs(15) }} onClick={() => downloadReading(r.sajuInfo, r.readingMd)}>
-            내 기기로 내려받기 (.txt)
-          </button>
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <button className="btn white" type="button" style={{ width: "auto", minHeight: 46, fontSize: fs(15) }} onClick={() => printReading(r.sajuInfo, r.readingMd)}>PDF로 내려받기</button>
+            <button className="mini" type="button" onClick={() => downloadReading(r.sajuInfo, r.readingMd)}>글자 파일(.txt)</button>
+          </div>
         </div>
         <span className="small" style={{ display: "block", marginTop: 8 }}>이 풀이는 나만 볼 수 있고, 관리자도 내려받을 수 없어요. 프로필 북의 내 프로필에서도 볼 수 있어요.</span>
       </details>

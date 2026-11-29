@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Avatar, type AvatarView } from "@/components/Avatars";
-import { downloadReading, Md, OldReadingNote, SajuInfoView, type SajuInfo } from "@/components/SajuPanel";
+import { downloadReading, Md, OldReadingNote, printReading, SajuInfoView, type SajuInfo } from "@/components/SajuPanel";
 import { api } from "@/lib/client";
 import { fs } from "@/lib/fs";
 
@@ -95,9 +95,10 @@ export default function ProfilePage({ params }: { params: Promise<{ pid: string 
               <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 12 }}>
                 {p.sajuInfo ? <SajuInfoView info={p.sajuInfo} /> : <OldReadingNote />}
                 <Md text={p.readingMd} />
-                <button className="btn white" type="button" style={{ width: "auto", alignSelf: "flex-start", minHeight: 46, fontSize: fs(15) }} onClick={() => downloadReading(p.sajuInfo, p.readingMd)}>
-                  내 기기로 내려받기 (.txt)
-                </button>
+                <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+                  <button className="btn white" type="button" style={{ width: "auto", minHeight: 46, fontSize: fs(15) }} onClick={() => printReading(p.sajuInfo, p.readingMd)}>PDF로 내려받기</button>
+                  <button className="mini" type="button" onClick={() => downloadReading(p.sajuInfo, p.readingMd)}>글자 파일(.txt)</button>
+                </div>
               </div>
               <span className="small" style={{ display: "block", marginTop: 8 }}>다른 회원에게는 보이지 않아요. 성격·성향 글을 소개 페이지에서 빼거나 풀이를 지우려면 “내가 누구일까요?”의 내 소개 화면에서 할 수 있어요.</span>
             </details>
