@@ -784,6 +784,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--violet); }
 .df-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; }
 .df-hint { font-size: calc(13px * var(--fs, 1)); font-weight: 500; color: var(--red-t); min-height: 0; }
 .df-hint:not(:empty) { margin-top: 4px; }
+.df-hint.info { color: var(--sub); } /* 늘 보이는 입력 안내(오류가 아닐 때) */
 
 /* 화면 코드에 직접 적힌 흰 바탕(style="background: #fff")도 유리 카드 색으로(바탕이 회색이라 흰 글자가 보이게) */
 [style*="background: #fff"],

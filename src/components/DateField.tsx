@@ -17,6 +17,13 @@ type Props = {
   disabled?: boolean;
   style?: CSSProperties; // 바깥 줄(입력칸+버튼) 스타일
   inputStyle?: CSSProperties;
+  // 생년월일처럼 먼 날짜: 칸 안 예시(placeholder), 칸 아래 늘 보이는 안내(hint), 숫자 자판(numeric),
+  // 달력을 처음 열 때 보여 줄 해(startYear), 칸을 눌러도 달력을 바로 열지 않기(typeFirst: 달력은 아이콘으로만)
+  placeholder?: string;
+  hint?: string;
+  numeric?: boolean;
+  startYear?: number;
+  typeFirst?: boolean;
 };
 
 const p2 = (n: number) => String(n).padStart(2, "0");
@@ -58,7 +65,7 @@ export function textToStored(text: string, mode: DateFieldMode): string | null {
   return `${date}T${p2(h)}:${p2(mi)}`;
 }
 
-export function DateField({ id, value, onChange, mode, ariaLabel, disabled, style, inputStyle }: Props) {
+export function DateField({ id, value, onChange, mode, ariaLabel, disabled, style, inputStyle, placeholder, hint, numeric, startYear, typeFirst }: Props) {
   const auto = useId();
   const inputId = id ?? `df-${auto}`;
   const hintId = `${inputId}-hint`;
@@ -68,13 +75,13 @@ export function DateField({ id, value, onChange, mode, ariaLabel, disabled, styl
   const [right, setRight] = useState(false); // 화면 오른쪽 끝 칸이면 달력을 오른쪽에 맞춰 연다
   const wrapRef = useRef<HTMLDivElement>(null);
   const timeRef = useRef<HTMLDivElement>(null);
-  const example = mode === "datetime" ? "예: 2026/12/11 14:30" : "예: 2026/12/11";
+  const example = placeholder ? `${placeholder.startsWith("예") ? "" : "예: "}${placeholder}처럼 써 주세요` : mode === "datetime" ? "예: 2026/12/11 14:30" : "예: 2026/12/11";
 
   const curDate = /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "";
   const curTime = mode === "datetime" && /T\d{2}:\d{2}/.test(value) ? value.slice(11, 16) : "";
   // 달력에 보이는 달(처음엔 고른 날의 달, 없으면 이번 달)
   const [view, setView] = useState(() => {
-    const d = curDate ? new Date(`${curDate}T00:00:00`) : new Date();
+    const d = curDate ? new Date(`${curDate}T00:00:00`) : startYear ? new Date(startYear, 0, 1) : new Date();
     return { y: d.getFullYear(), m: d.getMonth() };
   });
 
@@ -98,7 +105,7 @@ export function DateField({ id, value, onChange, mode, ariaLabel, disabled, styl
   // 열 때: 고른 날의 달로, 시간 목록은 고른 시간(없으면 오전 9시) 근처로
   function openCal() {
     if (disabled) return;
-    const d = curDate ? new Date(`${curDate}T00:00:00`) : new Date();
+    const d = curDate ? new Date(`${curDate}T00:00:00`) : startYear ? new Date(startYear, 0, 1) : new Date();
     setView({ y: d.getFullYear(), m: d.getMonth() });
     const r = wrapRef.current?.getBoundingClientRect();
     const w = mode === "datetime" && window.innerWidth > 480 ? 420 : 300;
@@ -154,9 +161,9 @@ export function DateField({ id, value, onChange, mode, ariaLabel, disabled, styl
           id={inputId}
           className="field"
           type="text"
-          inputMode="text"
+          inputMode={numeric ? "numeric" : "text"}
           autoComplete="off"
-          placeholder={mode === "datetime" ? "2026/12/11 14:30" : "2026/12/11"}
+          placeholder={placeholder ?? (mode === "datetime" ? "2026/12/11 14:30" : "2026/12/11")}
           aria-label={ariaLabel}
           aria-invalid={err || undefined}
           aria-describedby={hintId}
@@ -167,7 +174,7 @@ export function DateField({ id, value, onChange, mode, ariaLabel, disabled, styl
           style={inputStyle}
           onChange={(e) => type(e.target.value)}
           onBlur={blur}
-          onClick={openCal}
+          onClick={typeFirst ? undefined : openCal}
         />
         <button type="button" className="mini df-btn" aria-label="달력에서 고르기" title="달력에서 고르기" disabled={disabled} onClick={() => (open ? setOpen(false) : openCal())}>
           <svg width="22" height="22" style={{ width: fs(22), height: fs(22), flex: "none" }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -176,7 +183,7 @@ export function DateField({ id, value, onChange, mode, ariaLabel, disabled, styl
           </svg>
         </button>
       </div>
-      <span id={hintId} className="df-hint" aria-live="polite">{err ? example : ""}</span>
+      <span id={hintId} className={`df-hint${err ? "" : " info"}`} aria-live="polite">{err ? example : hint ?? ""}</span>
 
       {open && (
         <div className={`df-pop${mode === "datetime" ? " wide" : ""}${right ? " right" : ""}`} role="dialog" aria-label={mode === "datetime" ? "날짜와 시간 고르기" : "날짜 고르기"}>

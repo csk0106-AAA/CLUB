@@ -283,7 +283,10 @@ export function SajuPanel({ aid, r, canWrite, published = false, onChanged, base
           <button type="button" className="opt rowopt" aria-pressed={calendar === "solar"} onClick={() => setCalendar("solar")}><span className="name grow">양력</span><span className="tick" /></button>
           <button type="button" className="opt rowopt" aria-pressed={calendar === "lunar"} onClick={() => setCalendar("lunar")}><span className="name grow">음력</span><span className="tick" /></button>
         </div>
-        <DateField mode="date" ariaLabel="생년월일" value={date} onChange={setDate} />
+        {/* 생년월일은 달력을 넘기기보다 숫자 8자리로 바로 쓰는 게 쉽다: 숫자 자판, 예시·안내 늘 보이기, 달력은 아이콘으로(1970년부터) */}
+        <DateField mode="date" ariaLabel="생년월일" value={date} onChange={setDate}
+          placeholder="예: 19650315" numeric typeFirst startYear={1970}
+          hint="숫자 8자리로 바로 써도 돼요. 달력을 넘기지 않아도 돼요. (예: 1965년 3월 15일 → 19650315)" />
         {calendar === "lunar" && (
           <label className="row" style={{ gap: 8, marginTop: 8 }}>
             <input type="checkbox" checked={leap} onChange={(e) => setLeap(e.target.checked)} style={{ width: 22, height: 22 }} />
