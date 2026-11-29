@@ -6,7 +6,9 @@ import { carRequests, visibleRiders } from "@/lib/car-requests";
 import { roomState, rooms } from "@/lib/rooms";
 import { gTeams } from "@/lib/groups";
 import { readConfig, windowBase, windowStatus } from "@/lib/activities";
-import { getStore } from "@/lib/store";
+import { getSetting, getStore, setSetting } from "@/lib/store";
+import { z } from "zod";
+import type { SavedNotice } from "@/lib/notice-print";
 import { readDayPlaces } from "@/lib/day-places";
 
 export const dynamic = "force-dynamic";
@@ -136,5 +138,23 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     String(r.memo ?? "").split("\n").filter((x) => x.trim()).forEach((l, i) => schedule.push(`        ${i ? "     " : "📝 "}${l.trim()}`));
   }
 
-  return NextResponse.json({ groups, rooms: roomLines, cars: carLines, carsFinal, deadlines, schedule });
+  // 이 일정에만 저장한 공지 안내(📢)와 칸 순서(인쇄 화면 "이 일정에 안내 저장"). 없으면 빈 값
+  const saved = await getSetting<SavedNotice>(noticeKey(id), { order: [], notes: [] });
+  return NextResponse.json({ groups, rooms: roomLines, cars: carLines, carsFinal, deadlines, schedule, saved });
+}
+
+const noticeKey = (id: string) => `notice:${id}`;
+const savedBody = z.object({
+  order: z.array(z.string().max(200)).max(60),
+  notes: z.array(z.object({ key: z.string().max(200), after: z.string().max(500), text: z.string().max(2000) })).max(100),
+});
+// 인쇄 화면에서 "이 일정에 안내 저장": 이 일정의 안내·칸 순서를 통째로 바꾼다(다른 일정에는 영향 없음)
+export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const g = await guardEv(ctx, ["events", "templates"]);
+  if ("err" in g) return g.err;
+  const { id } = await ctx.params;
+  const parsed = savedBody.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return bad("저장할 안내를 확인해 주세요.");
+  await setSetting(noticeKey(id), parsed.data);
+  return NextResponse.json({ ok: true, notes: parsed.data.notes.length });
 }

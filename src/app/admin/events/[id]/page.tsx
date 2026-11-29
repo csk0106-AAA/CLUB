@@ -1,7 +1,7 @@
 "use client";
 
 import { VisSwitch } from "@/components/VisSwitch";
-import { noticeHtml, type Notice } from "@/lib/notice-print";
+import { applySaved, noticeHtml, noticeText, type Notice, type SavedNotice } from "@/lib/notice-print";
 import { CalcText } from "@/components/CalcField";
 import { ActionNote } from "@/components/ActionNote";
 import Link from "next/link";
@@ -385,19 +385,22 @@ function Detail({ id, initialTab }: { id: string; initialTab?: string }) {
       x.multiline ? [`${x.icon} ${x.label}`, ...x.value.split("\n").map((l) => (x.label === "회비" ? `  ▪️ ${l}` : `   ${l}`))] : [`${x.icon} ${x.label}: ${x.value}`],
     );
     const sections: Notice["sections"] = [];
+    let saved: SavedNotice | null = null;
     if (full) {
       // 못 불러오면 그 칸만 빼고 나머지로 만든다
-      const a = await api<{ groups: { title: string; lines: string[] }[]; rooms: string[]; cars: string[]; carsFinal: boolean; deadlines: string[]; schedule: string[] }>(`/api/admin/events/${id}/announce`);
+      const a = await api<{ groups: { title: string; lines: string[] }[]; rooms: string[]; cars: string[]; carsFinal: boolean; deadlines: string[]; schedule: string[]; saved?: SavedNotice }>(`/api/admin/events/${id}/announce`);
       if (a.ok) {
-        const add = (title: string, lines: string[]) => { if (lines.length) sections.push({ title, lines }); };
-        add("📌 마감 일정", a.data.deadlines);
-        add("🗒 세부일정", a.data.schedule);
-        for (const g of a.data.groups) add(`👥 조편성 · ${g.title}`, g.lines);
-        add("🛏 숙소 배정", a.data.rooms);
-        add(a.data.carsFinal ? "🚗 차량 배정" : "🚗 차량 배정 (지금 신청 기준, 최종 배정 전)", a.data.cars);
+        // key: 이 일정에 저장한 안내·칸 순서를 붙일 자리(칸 제목이 조금 바뀌어도 같은 칸으로 찾는다)
+        const add = (key: string, title: string, lines: string[]) => { if (lines.length) sections.push({ key, title, lines }); };
+        add("deadlines", "📌 마감 일정", a.data.deadlines);
+        add("schedule", "🗒 세부일정", a.data.schedule);
+        for (const g of a.data.groups) add(`group:${g.title}`, `👥 조편성 · ${g.title}`, g.lines);
+        add("rooms", "🛏 숙소 배정", a.data.rooms);
+        add("cars", a.data.carsFinal ? "🚗 차량 배정" : "🚗 차량 배정 (지금 신청 기준, 최종 배정 전)", a.data.cars);
+        saved = a.data.saved ?? null;
       }
     }
-    return {
+    const n: Notice = {
       title: `📣 [${ev.type}] ${ev.name}`,
       body,
       sections,
@@ -408,16 +411,9 @@ function Detail({ id, initialTab }: { id: string; initialTab?: string }) {
         `👉 일정 바로가기: ${window.location.origin}/events/${id}`,
       ],
     };
+    // 전체 공지: 이 일정에 저장해 둔 안내(📢)와 칸 순서를 붙인다(저장한 게 없으면 그대로 — 다른 일정은 지금과 같다)
+    return saved ? applySaved(n, saved) : n;
   }
-  // 대화방에 붙여 넣는 글: 칸마다 구분선 + 아이콘 제목
-  const noticeText = (n: Notice) => {
-    const LINE = "━━━━━━━━━━━━━━";
-    return [
-      n.title, LINE, ...n.body,
-      ...n.sections.flatMap((x) => ["", LINE, x.title, LINE, ...x.lines.map((l) => `  ${l}`)]),
-      "", LINE, ...n.footer,
-    ].join("\n");
-  };
   async function copyNotice(full: boolean) {
     const n = await buildNotice(full);
     if (!n) return;
@@ -436,7 +432,7 @@ function Detail({ id, initialTab }: { id: string; initialTab?: string }) {
     w.document.write("<p style='font:16px sans-serif;padding:24px'>불러오는 중이에요…</p>");
     const n = await buildNotice(true);
     if (!n) { w.close(); return; }
-    const html = noticeHtml(n, ev?.name ?? "공지");
+    const html = noticeHtml(n, ev?.name ?? "공지", `${window.location.origin}/api/admin/events/${id}/announce`);
     w.document.open();
     w.document.write(html);
     w.document.close();
