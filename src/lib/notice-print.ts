@@ -13,9 +13,9 @@ export type SavedNotice = { order: string[]; notes: SavedNote[] };
 // 줄 비교용: 아이콘 표시(U+FE0F)·앞뒤 공백을 빼고, "제목: 값" 이면 제목까지만, 끝의 "(N명)"은 뺀다
 //  (명단 수·날짜가 바뀌어도 같은 줄로 찾게). 🕑 일정 줄은 시각까지 그대로 비교한다.
 export function norm(t: string): string {
-  let x = t.replace(/️/g, "").replace(/s+/g, " ").trim();
+  let x = t.replace(/️/g, "").replace(/\s+/g, " ").trim();
   if (!x.startsWith("🕑")) { const i = x.indexOf(": "); if (i > 0) x = x.slice(0, i); }
-  return x.replace(/s*(d+명)$/, "").trim();
+  return x.replace(/\s*\(\d+명\)$/, "").trim();
 }
 // 저장한 안내·순서 붙이기: 칸 순서(저장한 순서 먼저, 새로 생긴 칸은 원래 자리 순서로 뒤에), 안내는 그 줄 아래(못 찾으면 칸 맨 위)
 export function applySaved(n: Notice, saved: SavedNotice): Notice {
@@ -35,7 +35,7 @@ export function applySaved(n: Notice, saved: SavedNotice): Notice {
         const depth = /^ */.exec(lines[i])![0].length;
         // 줄 아래에 붙는 안내는 한 단계 들여쓴다(일정 🕑·조 🔹 아래는 장소·메모 줄과 같은 깊이)
         indent = " ".repeat(depth + (/^\s*(🕑|🔹)/.test(lines[i]) ? 6 : 3));
-        while (at < lines.length && lines[at].trim() && /^ */.exec(lines[at])![0].length > depth && !/^s*(🕑|🔹|🗓)/.test(lines[at])) at++;
+        while (at < lines.length && lines[at].trim() && /^ */.exec(lines[at])![0].length > depth && !/^\s*(🕑|🔹|🗓)/.test(lines[at])) at++;
       }
     }
     lines.splice(at, 0, indent + note.text);
