@@ -317,6 +317,10 @@ a { color: var(--violet-t); }
   .tbl.stack td.wide { flex-basis: 100%; }
   .tbl.stack td.main { flex: 1 1 calc(100% - 60px); }
   .tbl.stack td.act { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  /* 준비목록: 완료·비용 항목·가격 한 줄 → 준비물 → 담당·구매처(삭제) 한 줄. 좁은 칸(.nar)과 순서(.o1~.o6) */
+  .tbl.stack td.nar { flex: 1 1 90px; }
+  .tbl.stack td.o1 { order: 1; } .tbl.stack td.o2 { order: 2; } .tbl.stack td.o3 { order: 3; }
+  .tbl.stack td.o4 { order: 4; } .tbl.stack td.o5 { order: 5; } .tbl.stack td.o6 { order: 6; }
   .tbl.stack .field { width: 100% !important; min-width: 0 !important; }
 }
 .compact-form .rules > li { padding: 4px 6px; }

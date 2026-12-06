@@ -30,10 +30,10 @@ export const ITEMS: Record<ItemKind, Def> = {
     tab: "EventPrep",
     perm: ["events"],
     schema: z
-      .object({ item: str(100).min(1), owner: str(40).default(""), done: z.boolean().default(false), category: str(100).default(""), price: money.default(0) })
-      .transform((v) => ({ item: v.item, owner: v.owner, done: String(v.done), category: v.category, price: String(v.price) })),
+      .object({ item: str(100).min(1), owner: str(40).default(""), done: z.boolean().default(false), category: str(100).default(""), price: money.default(0), shop: str(100).default("") })
+      .transform((v) => ({ item: v.item, owner: v.owner, done: String(v.done), category: v.category, price: String(v.price), shop: v.shop })),
     sort: (a, b) => Number(a.done === "true") - Number(b.done === "true") || a.item.localeCompare(b.item, "ko"),
-    view: (r) => ({ id: r.id, item: r.item, owner: r.owner, done: r.done === "true", category: r.category ?? "", price: Number(r.price) || 0 }),
+    view: (r) => ({ id: r.id, item: r.item, owner: r.owner, done: r.done === "true", category: r.category ?? "", price: Number(r.price) || 0, shop: r.shop ?? "" }),
   },
   costs: {
     tab: "EventCosts",

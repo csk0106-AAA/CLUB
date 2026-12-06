@@ -26,7 +26,7 @@ const WHO: { k: Who; l: string; d: string }[] = [
 
 const BLANK: Record<Kind, Record<string, string | number | boolean>> = {
   schedule: { at: "", title: "" },
-  prep: { item: "", owner: "", done: false, category: "", price: 0 },
+  prep: { item: "", owner: "", done: false, category: "", price: 0, shop: "" },
   costs: { item: "", budget: 0, spent: 0, status: "예정", owner: "", memo: "" },
 };
 const TITLE: Record<Kind, string> = { schedule: "일정", prep: "준비 목록", costs: "비용" };
@@ -364,11 +364,11 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
       )}
       {items.length === 0 && <div className="msg info">아직 {TITLE[kind]} 항목이 없어요. “+ {TITLE[kind]} 추가”로 넣어 주세요.</div>}
       <div className="tblw">
-        <table className="tbl compact stack" style={{ minWidth: kind === "costs" ? 680 : kind === "prep" ? 560 : 520 }}>
+        <table className="tbl compact stack" style={{ minWidth: kind === "costs" ? 680 : kind === "prep" ? 660 : 520 }}>
           <thead>
             <tr>
               {kind === "schedule" && <><th>일시</th><th>내용</th></>}
-              {kind === "prep" && <><th>완료</th><th>비용 항목</th><th>준비물</th><th>가격(원)</th><th>담당</th></>}
+              {kind === "prep" && <><th>완료</th><th>비용 항목</th><th>준비물</th><th>가격(원)</th><th>담당</th><th>구매처</th></>}
               {kind === "costs" && <>{dragCosts && <th style={{ width: 44 }}><span className="sr-only">순서</span></th>}<th>항목</th><th>예산(원)</th><th>집행(원)</th><th>담당</th><th>메모</th></>}
               <th></th>
             </tr>
@@ -389,15 +389,16 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
                   {kind === "prep" && (
                     <>
                       <td className="center" data-label="완료"><input aria-label="완료" type="checkbox" style={{ width: 20, height: 20 }} checked={Boolean(i.done)} disabled={!canEdit} onChange={(e) => toggle(i.id, e.target.checked)} /></td>
-                      <td data-label="비용 항목">
+                      <td className="nar o1" data-label="비용 항목">
                         <select aria-label="비용 항목" className="field" style={{ ...cs, width: 110 }} value={String(d.category ?? "")} disabled={!canEdit} onChange={(e) => save(i.id, { category: e.target.value })}>
                           <option value="">(없음)</option>
                           {[...new Set([...costNames, ...(d.category ? [String(d.category)] : [])])].map((n) => <option key={n} value={n}>{n}{costNames.includes(n) ? "" : " (비용에 없음)"}</option>)}
                         </select>
                       </td>
-                      <td className="wide" data-label="준비물"><input aria-label="준비물" className="field" style={{ ...cs, minWidth: 120, textDecoration: i.done ? "line-through" : undefined }} value={String(d.item)} disabled={!canEdit} onChange={(e) => set(i.id, "item", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
-                      <td data-label="가격(원)"><CalcField aria-label="가격" className="field num" style={{ ...cs, width: 100 }} value={Number(d.price ?? 0)} disabled={!canEdit} onChange={(n) => set(i.id, "price", n)} onCommit={(n) => save(i.id, { price: n })} /></td>
-                      <td data-label="담당"><input aria-label="담당" className="field" style={{ ...cs, width: 80 }} value={String(d.owner)} disabled={!canEdit} onChange={(e) => set(i.id, "owner", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
+                      <td className="wide o3" data-label="준비물"><input aria-label="준비물" className="field" style={{ ...cs, minWidth: 120, textDecoration: i.done ? "line-through" : undefined }} value={String(d.item)} disabled={!canEdit} onChange={(e) => set(i.id, "item", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
+                      <td className="nar o2" data-label="가격(원)"><CalcField aria-label="가격" className="field num" style={{ ...cs, width: 100 }} value={Number(d.price ?? 0)} disabled={!canEdit} onChange={(n) => set(i.id, "price", n)} onCommit={(n) => save(i.id, { price: n })} /></td>
+                      <td className="nar o4" data-label="담당"><input aria-label="담당" className="field" style={{ ...cs, width: 80 }} value={String(d.owner)} disabled={!canEdit} onChange={(e) => set(i.id, "owner", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
+                      <td className="nar o5" data-label="구매처"><input aria-label="구매처" className="field" style={{ ...cs, width: 110 }} value={String(d.shop ?? "")} disabled={!canEdit} onChange={(e) => set(i.id, "shop", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
                     </>
                   )}
                   {kind === "costs" && (
@@ -430,7 +431,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
                       </td>
                     </>
                   )}
-                  <td className="act" data-label="" style={{ whiteSpace: "nowrap" }}>
+                  <td className="act o6" data-label="" style={{ whiteSpace: "nowrap" }}>
                     {canEdit && <RowDelete label={`${String(i.item ?? i.title ?? "")} 삭제`.trim()} onClick={() => remove(i.id)} />}
                   </td>
                 </tr>
@@ -465,6 +466,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
                 <div><label className="l" htmlFor="n-item">준비물</label><input id="n-item" className="field" value={String(add.item)} onChange={(e) => setAdd({ ...add, item: e.target.value })} /></div>
                 <div><label className="l" htmlFor="n-price">가격(원)</label><CalcField id="n-price" className="field" value={Number(add.price ?? 0)} onChange={(n) => setAdd((a) => ({ ...a, price: n }))} /></div>
                 <div><label className="l" htmlFor="n-owner">담당</label><input id="n-owner" className="field" value={String(add.owner)} onChange={(e) => setAdd({ ...add, owner: e.target.value })} /></div>
+                <div><label className="l" htmlFor="n-shop">구매처</label><input id="n-shop" className="field" value={String(add.shop ?? "")} onChange={(e) => setAdd({ ...add, shop: e.target.value })} /></div>
               </>
             )}
             {kind === "costs" && (

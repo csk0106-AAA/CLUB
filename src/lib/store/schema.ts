@@ -86,7 +86,7 @@ export const TABS = {
   // spentBase: 직접 적은 집행. spent = spentBase + 같은 이름으로 연동된 준비목록의 완료된 가격 합계(lib/items.ts syncPrepToCosts)
   EventCosts: ["id", "eventId", "item", "budget", "spent", "status", "owner", "memo", "order", "spentBase"],
   // category: 비용 항목 이름(같은 이름의 비용 항목에 완료된 준비물 가격 합계가 집행으로 들어간다), price: 가격
-  EventPrep: ["id", "eventId", "item", "owner", "done", "category", "price"],
+  EventPrep: ["id", "eventId", "item", "owner", "done", "category", "price", "shop"], // shop: 구매처
   // 모임 회비 입금(관리자 › 모임설정 › 회비입금). period: 연회비 "2026" / 월회비 "2026-11"
   //  amount: 낼 금액(확인할 때의 금액), paid: "true", paidAt, notice: 회원이 "입금했어요"를 누른 시각, memo, checkedBy: 확인한 관리자
   // undoAt/undoReason: 관리자가 입금 확인을 취소했거나 입금 알림을 "입금 안 됨"으로 돌려보낸 시각·사유(회원 화면에 보인다, 다시 알리거나 확인되면 지움)
