@@ -161,10 +161,11 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
       if (!r.ok) { setNote({ tone: "bad", text: `순서를 저장하지 못했어요. ${r.error}` }); load(); }
     });
   });
-  // 준비목록 모아 보기: 담당·구매처로 거르기(거르는 중에는 끌어서 옮기기를 쉰다)
+  // 준비목록 모아 보기: 담당·구매처·완료로 거르기(거르는 중에는 끌어서 옮기기를 쉰다)
   const [fOwner, setFOwner] = useState("");
   const [fShop, setFShop] = useState("");
-  const filtered = kind === "prep" && !!(fOwner || fShop);
+  const [fDone, setFDone] = useState<"" | "done" | "todo">(""); // 완료 / 미완료
+  const filtered = kind === "prep" && !!(fOwner || fShop || fDone);
   const dragOn = kind !== "schedule" && canEdit && !filtered && (items?.length ?? 0) > 1;
   const [fee, setFee] = useState("");
   const [open, setOpen] = useState(false);
@@ -312,7 +313,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
 
   const ownerOpts = [...new Set(items.flatMap((i) => names(i.owner)))].sort((a, b) => a.localeCompare(b, "ko"));
   const shopOpts = [...new Set(items.flatMap((i) => names(i.shop)))].sort((a, b) => a.localeCompare(b, "ko"));
-  const shown = filtered ? items.filter((i) => (!fOwner || names(i.owner).includes(fOwner)) && (!fShop || names(i.shop).includes(fShop))) : items;
+  const shown = filtered ? items.filter((i) => (!fOwner || names(i.owner).includes(fOwner)) && (!fShop || names(i.shop).includes(fShop)) && (!fDone || Boolean(i.done) === (fDone === "done"))) : items;
   const totalBudget = kind === "costs" ? items.reduce((n, i) => n + Number(i.budget), 0) : 0;
   const totalSpent = kind === "costs" ? items.reduce((n, i) => n + Number(i.spent), 0) : 0;
   // 1인 회비 제안: (예산 합계 - 지원금)을 참석 인원으로 나누고 천 원 단위로 올린다.
@@ -391,7 +392,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
           {canEdit && <button className="btn" type="button" aria-haspopup="dialog" style={{ width: "auto", minHeight: 36, padding: "0 12px", fontSize: fs(13) }} onClick={() => { setErr(""); setOpen(true); }}>+ 준비 목록 추가</button>}
         </div>
       )}
-      {kind === "prep" && items.length > 0 && (ownerOpts.length > 0 || shopOpts.length > 0) && (
+      {kind === "prep" && items.length > 0 && (
         // 모아 보기: 담당·구매처로 거르면 그 항목만, 개수와 가격 합계
         <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <span className="small" style={{ fontWeight: 700, whiteSpace: "nowrap" }}>모아 보기</span>
@@ -407,13 +408,18 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
               {shopOpts.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           )}
+          <select aria-label="완료로 거르기" className="field" style={{ width: "auto", minHeight: 36, fontSize: fs(13), padding: "0 8px" }} value={fDone} onChange={(e) => setFDone(e.target.value as "" | "done" | "todo")}>
+            <option value="">완료 전체</option>
+            <option value="todo">미완료</option>
+            <option value="done">완료</option>
+          </select>
           {filtered && (
             <>
               <span className="small" role="status" style={{ fontSize: fs(12) }}>
                 {shown.length}개 · 가격 합계 <b className="num" style={{ color: "var(--blue-t)" }}>{won(shown.reduce((n, i) => n + (Number(i.price) || 0), 0))}</b>
                 {" "}(남은 것 {shown.filter((i) => !i.done).length}개)
               </span>
-              <button className="mini" type="button" style={{ minHeight: 32 }} onClick={() => { setFOwner(""); setFShop(""); }}>전체 보기</button>
+              <button className="mini" type="button" style={{ minHeight: 32 }} onClick={() => { setFOwner(""); setFShop(""); setFDone(""); }}>전체 보기</button>
             </>
           )}
         </div>
