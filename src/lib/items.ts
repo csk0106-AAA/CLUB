@@ -30,22 +30,22 @@ export const ITEMS: Record<ItemKind, Def> = {
     tab: "EventPrep",
     perm: ["events"],
     schema: z
-      .object({ item: str(300).min(1), owner: str(40).default(""), done: z.boolean().default(false), category: str(100).default(""), price: money.default(0), shop: str(100).default("") })
-      .transform((v) => ({ item: v.item, owner: v.owner, done: String(v.done), category: v.category, price: String(v.price), shop: v.shop })),
+      .object({ item: str(300).min(1), owner: str(40).default(""), done: z.boolean().default(false), category: str(100).default(""), price: money.default(0), shop: str(100).default(""), priceExpr: str(200).default("") })
+      .transform((v) => ({ item: v.item, owner: v.owner, done: String(v.done), category: v.category, price: String(v.price), shop: v.shop, priceExpr: v.priceExpr })),
     // 관리자가 끌어서 정한 순서(order), 순서가 없는 예전 항목은 뒤에 이름 순
     sort: (a, b) => (Number(a.order) || 1e9) - (Number(b.order) || 1e9) || a.item.localeCompare(b.item, "ko"),
-    view: (r) => ({ id: r.id, item: r.item, owner: r.owner, done: r.done === "true", category: r.category ?? "", price: Number(r.price) || 0, shop: r.shop ?? "" }),
+    view: (r) => ({ id: r.id, item: r.item, owner: r.owner, done: r.done === "true", category: r.category ?? "", price: Number(r.price) || 0, shop: r.shop ?? "", priceExpr: r.priceExpr ?? "" }),
   },
   costs: {
     tab: "EventCosts",
     perm: ["events"],
     schema: z
-      .object({ item: str(100).min(1), budget: money.default(0), spent: money.default(0), status: str(20).default("예정"), owner: str(40).default(""), memo: str(1000).default("") })
+      .object({ item: str(100).min(1), budget: money.default(0), spent: money.default(0), status: str(20).default("예정"), owner: str(40).default(""), memo: str(1000).default(""), budgetExpr: str(200).default(""), spentExpr: str(200).default("") })
       // 화면에서 적는 집행은 "직접 적은 집행"(spentBase). 준비목록 연동분은 syncPrepToCosts 가 더해 spent 에 넣는다.
-      .transform((v) => ({ item: v.item, budget: String(v.budget), spent: String(v.spent), spentBase: String(v.spent), status: v.status, owner: v.owner, memo: v.memo })),
+      .transform((v) => ({ item: v.item, budget: String(v.budget), spent: String(v.spent), spentBase: String(v.spent), status: v.status, owner: v.owner, memo: v.memo, budgetExpr: v.budgetExpr, spentExpr: v.spentExpr })),
     // 관리자가 끌어서 정한 순서(order), 순서가 없는 예전 항목은 뒤에 이름 순
     sort: (a, b) => (Number(a.order) || 1e9) - (Number(b.order) || 1e9) || a.item.localeCompare(b.item, "ko"),
-    view: (r) => ({ id: r.id, item: r.item, budget: Number(r.budget) || 0, spent: Number(r.spent) || 0, status: r.status, owner: r.owner, memo: r.memo ?? "" }),
+    view: (r) => ({ id: r.id, item: r.item, budget: Number(r.budget) || 0, spent: Number(r.spent) || 0, status: r.status, owner: r.owner, memo: r.memo ?? "", budgetExpr: r.budgetExpr ?? "", spentExpr: r.spentExpr ?? "" }),
   },
 };
 

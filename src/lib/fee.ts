@@ -9,6 +9,7 @@ export const feeRule = z.object({
   kind: z.string().max(40),
   position: z.string().max(40),
   amount: z.string().regex(/^\d{1,9}$/),
+  expr: z.string().max(200).optional(), // 금액 계산식("=3*5", 화면에 보여 주기만)
 });
 export type FeeRule = z.infer<typeof feeRule>;
 export const feeRules = z.array(feeRule).max(30);

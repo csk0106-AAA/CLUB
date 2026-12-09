@@ -62,10 +62,10 @@ export async function POST(req: Request, ctx: Ctx) {
     await s.insert("EventSchedule", { eventId: nid, at: shift(r.at, days), title: r.title, place: r.place ?? "", memo: r.memo ?? "" });
   }
   for (const r of prep.filter((x) => x.eventId === id)) {
-    await s.insert("EventPrep", { eventId: nid, item: r.item, owner: r.owner ?? "", done: "", category: r.category ?? "", price: r.price ?? "", shop: r.shop ?? "", order: r.order ?? "" });
+    await s.insert("EventPrep", { eventId: nid, item: r.item, owner: r.owner ?? "", done: "", category: r.category ?? "", price: r.price ?? "", shop: r.shop ?? "", order: r.order ?? "", priceExpr: r.priceExpr ?? "" });
   }
   for (const r of costs.filter((x) => x.eventId === id)) {
-    await s.insert("EventCosts", { eventId: nid, item: r.item, budget: r.budget ?? "", spent: "0", spentBase: "0", status: "", owner: r.owner ?? "", memo: r.memo ?? "", order: r.order ?? "" });
+    await s.insert("EventCosts", { eventId: nid, item: r.item, budget: r.budget ?? "", spent: "0", spentBase: "0", status: "", owner: r.owner ?? "", memo: r.memo ?? "", order: r.order ?? "", budgetExpr: r.budgetExpr ?? "" });
   }
   for (const r of acts.filter((x) => x.eventId === id)) {
     await s.insert("EventActivities", {
