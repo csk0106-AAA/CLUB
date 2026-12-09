@@ -3,7 +3,7 @@
 import { VisSwitch } from "./VisSwitch";
 import { CalcField } from "./CalcField";
 import { ActionNote } from "@/components/ActionNote";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RowDelete } from "./RowDelete";
 import { api, fmtDate, won } from "@/lib/client";
 import { DateField } from "./DateField";
@@ -123,6 +123,24 @@ export function EventItems(props: { eventId: string; kind: Kind; canEdit: boolea
   // 일정은 날짜별로 묶어 보여 주는 전용 화면을 쓴다.
   if (props.kind === "schedule") return <ScheduleBoard eventId={props.eventId} canEdit={props.canEdit} />;
   return <ItemsTable {...props} />;
+}
+
+// 준비물 칸: 글이 길면 세로로 늘어나 다 보이는 칸(줄바꿈은 넣지 않고 Enter 는 저장)
+function GrowText({ value, onChange, onBlur, style, ...rest }: { value: string; onChange: (v: string) => void; onBlur?: () => void; style?: React.CSSProperties; id?: string; className?: string; disabled?: boolean; "aria-label"?: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => { const t = ref.current; if (!t) return; t.style.height = "auto"; t.style.height = `${t.scrollHeight + 2}px`; };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [value]);
+  return (
+    <textarea ref={ref} rows={1} {...rest} value={value}
+      style={{ ...style, resize: "none", overflow: "hidden", lineHeight: 1.45, paddingTop: 7, paddingBottom: 7, display: "block" }}
+      onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+      onBlur={onBlur}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
+  );
 }
 
 function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind: Kind; canEdit: boolean; onSaved?: () => void }) {
@@ -434,7 +452,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
                           {[...new Set([...costNames, ...(d.category ? [String(d.category)] : [])])].map((n) => <option key={n} value={n}>{n}{costNames.includes(n) ? "" : " (비용에 없음)"}</option>)}
                         </select>
                       </td>
-                      <td className="wide o3" data-label="준비물"><input aria-label="준비물" className="field" style={{ ...cs, minWidth: 120, textDecoration: i.done ? "line-through" : undefined }} value={String(d.item)} disabled={!canEdit} onChange={(e) => set(i.id, "item", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
+                      <td className="wide o3" data-label="준비물"><GrowText aria-label="준비물" className="field" style={{ ...cs, minWidth: 120, textDecoration: i.done ? "line-through" : undefined }} value={String(d.item)} disabled={!canEdit} onChange={(v) => set(i.id, "item", v)} onBlur={() => save(i.id)} /></td>
                       <td className="nar o2" data-label="가격(원)"><CalcField aria-label="가격" className="field num" style={{ ...cs, width: 100 }} value={Number(d.price ?? 0)} disabled={!canEdit} onChange={(n) => set(i.id, "price", n)} onCommit={(n) => save(i.id, { price: n })} /></td>
                       <td className="nar o4" data-label="담당"><input aria-label="담당" className="field" style={{ ...cs, width: 120 }} value={String(d.owner)} disabled={!canEdit} onChange={(e) => set(i.id, "owner", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
                       <td className="nar o5" data-label="구매처"><input aria-label="구매처" className="field" style={{ ...cs, width: 110 }} value={String(d.shop ?? "")} disabled={!canEdit} onChange={(e) => set(i.id, "shop", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
@@ -502,7 +520,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
                     {costNames.map((n) => <option key={n} value={n}>{n}</option>)}
                   </select>
                 </div>
-                <div><label className="l" htmlFor="n-item">준비물</label><input id="n-item" className="field" value={String(add.item)} onChange={(e) => setAdd({ ...add, item: e.target.value })} /></div>
+                <div><label className="l" htmlFor="n-item">준비물</label><GrowText id="n-item" className="field" value={String(add.item)} onChange={(v) => setAdd({ ...add, item: v })} /></div>
                 <div><label className="l" htmlFor="n-price">가격(원)</label><CalcField id="n-price" className="field" value={Number(add.price ?? 0)} onChange={(n) => setAdd((a) => ({ ...a, price: n }))} /></div>
                 <div><label className="l" htmlFor="n-owner">담당</label><input id="n-owner" className="field" value={String(add.owner)} onChange={(e) => setAdd({ ...add, owner: e.target.value })} /></div>
                 <div><label className="l" htmlFor="n-shop">구매처</label><input id="n-shop" className="field" value={String(add.shop ?? "")} onChange={(e) => setAdd({ ...add, shop: e.target.value })} /></div>

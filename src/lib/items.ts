@@ -30,7 +30,7 @@ export const ITEMS: Record<ItemKind, Def> = {
     tab: "EventPrep",
     perm: ["events"],
     schema: z
-      .object({ item: str(100).min(1), owner: str(40).default(""), done: z.boolean().default(false), category: str(100).default(""), price: money.default(0), shop: str(100).default("") })
+      .object({ item: str(300).min(1), owner: str(40).default(""), done: z.boolean().default(false), category: str(100).default(""), price: money.default(0), shop: str(100).default("") })
       .transform((v) => ({ item: v.item, owner: v.owner, done: String(v.done), category: v.category, price: String(v.price), shop: v.shop })),
     // 관리자가 끌어서 정한 순서(order), 순서가 없는 예전 항목은 뒤에 이름 순
     sort: (a, b) => (Number(a.order) || 1e9) - (Number(b.order) || 1e9) || a.item.localeCompare(b.item, "ko"),
