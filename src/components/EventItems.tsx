@@ -143,6 +143,47 @@ function GrowText({ value, onChange, onBlur, style, ...rest }: { value: string; 
   );
 }
 
+// 여러 개 고르는 거르기 칸: 누르면 체크 목록이 열린다(바깥을 누르거나 Esc 로 닫기). "" 값은 "(없음)"
+function MultiPick({ label, options, value, onChange }: { label: string; options: string[]; value: string[]; onChange: (v: string[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [right, setRight] = useState(false); // 화면 오른쪽 끝에 가까우면 목록을 오른쪽에 맞춘다
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", out);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const shown = (v: string) => v || "(없음)";
+  const text = !value.length ? `${label} 전체` : value.length === 1 ? shown(value[0]) : `${shown(value[0])} 외 ${value.length - 1}`;
+  return (
+    <span ref={box} style={{ position: "relative", display: "inline-block" }}>
+      <button type="button" className="field" aria-haspopup="true" aria-expanded={open} aria-label={`${label}으로 거르기`}
+        onClick={() => { const r = box.current?.getBoundingClientRect(); setRight(!!r && r.left + 260 > window.innerWidth - 8); setOpen((o) => !o); }}
+        style={{ width: "auto", minHeight: 36, fontSize: fs(13), padding: "0 10px", display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", fontWeight: value.length ? 700 : 400, borderColor: value.length ? "var(--accent-edge, var(--line))" : undefined, whiteSpace: "nowrap", maxWidth: 200 }}>
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{text}</span><span aria-hidden="true" style={{ fontSize: fs(10) }}>▾</span>
+      </button>
+      {open && (
+        <span role="group" aria-label={`${label} 고르기`}
+          style={{ position: "absolute", zIndex: 30, top: "calc(100% + 4px)", ...(right ? { right: 0 } : { left: 0 }), minWidth: 180, maxWidth: 260, maxHeight: 280, overflowY: "auto", background: "var(--page)", border: "1px solid var(--line)", borderRadius: 12, boxShadow: "var(--shadow)", padding: 6, display: "flex", flexDirection: "column" }}>
+          {options.map((o) => {
+            const on = value.includes(o);
+            return (
+              <label key={o || "-"} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 38, padding: "0 8px", borderRadius: 8, cursor: "pointer", fontSize: fs(14) }}>
+                <input type="checkbox" style={{ width: 18, height: 18 }} checked={on} onChange={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])} />
+                <span style={{ overflowWrap: "anywhere" }}>{shown(o)}</span>
+              </label>
+            );
+          })}
+          {value.length > 0 && <button type="button" className="mini" style={{ marginTop: 4, alignSelf: "flex-end" }} onClick={() => onChange([])}>모두 풀기</button>}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind: Kind; canEdit: boolean; onSaved?: () => void }) {
   const base = `/api/admin/events/${eventId}/items/${kind}`;
   const [items, setItems] = useState<Item[] | null>(null);
@@ -162,10 +203,11 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
     });
   });
   // 준비목록 모아 보기: 담당·구매처·완료로 거르기(거르는 중에는 끌어서 옮기기를 쉰다)
-  const [fOwner, setFOwner] = useState("");
-  const [fShop, setFShop] = useState("");
+  const [fOwner, setFOwner] = useState<string[]>([]);
+  const [fShop, setFShop] = useState<string[]>([]);
+  const [fCat, setFCat] = useState<string[]>([]); // 비용 항목("" = 없음)
   const [fDone, setFDone] = useState<"" | "done" | "todo">(""); // 완료 / 미완료
-  const filtered = kind === "prep" && !!(fOwner || fShop || fDone);
+  const filtered = kind === "prep" && !!(fOwner.length || fShop.length || fCat.length || fDone);
   const dragOn = kind !== "schedule" && canEdit && !filtered && (items?.length ?? 0) > 1;
   const [fee, setFee] = useState("");
   const [open, setOpen] = useState(false);
@@ -313,7 +355,10 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
 
   const ownerOpts = [...new Set(items.flatMap((i) => names(i.owner)))].sort((a, b) => a.localeCompare(b, "ko"));
   const shopOpts = [...new Set(items.flatMap((i) => names(i.shop)))].sort((a, b) => a.localeCompare(b, "ko"));
-  const shown = filtered ? items.filter((i) => (!fOwner || names(i.owner).includes(fOwner)) && (!fShop || names(i.shop).includes(fShop)) && (!fDone || Boolean(i.done) === (fDone === "done"))) : items;
+  const catOpts = [...new Set(items.map((i) => String(i.category ?? "").trim()))].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "ko")));
+  // 같은 칸에서 여러 개 고르면 그중 하나라도(또는), 다른 칸끼리는 모두 맞는 것(그리고)
+  const anyOf = (pick: string[], have: string[]) => !pick.length || pick.some((p) => have.includes(p));
+  const shown = filtered ? items.filter((i) => anyOf(fOwner, names(i.owner)) && anyOf(fShop, names(i.shop)) && anyOf(fCat, [String(i.category ?? "").trim()]) && (!fDone || Boolean(i.done) === (fDone === "done"))) : items;
   const totalBudget = kind === "costs" ? items.reduce((n, i) => n + Number(i.budget), 0) : 0;
   const totalSpent = kind === "costs" ? items.reduce((n, i) => n + Number(i.spent), 0) : 0;
   // 1인 회비 제안: (예산 합계 - 지원금)을 참석 인원으로 나누고 천 원 단위로 올린다.
@@ -393,21 +438,12 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
         </div>
       )}
       {kind === "prep" && items.length > 0 && (
-        // 모아 보기: 담당·구매처로 거르면 그 항목만, 개수와 가격 합계
+        // 모아 보기: 담당·비용 항목·구매처(여러 개 고르기)·완료로 거르면 그 항목만, 개수와 가격 합계
         <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <span className="small" style={{ fontWeight: 700, whiteSpace: "nowrap" }}>모아 보기</span>
-          {ownerOpts.length > 0 && (
-            <select aria-label="담당으로 거르기" className="field" style={{ width: "auto", minHeight: 36, fontSize: fs(13), padding: "0 8px" }} value={fOwner} onChange={(e) => setFOwner(e.target.value)}>
-              <option value="">담당 전체</option>
-              {ownerOpts.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          )}
-          {shopOpts.length > 0 && (
-            <select aria-label="구매처로 거르기" className="field" style={{ width: "auto", minHeight: 36, fontSize: fs(13), padding: "0 8px" }} value={fShop} onChange={(e) => setFShop(e.target.value)}>
-              <option value="">구매처 전체</option>
-              {shopOpts.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          )}
+          {ownerOpts.length > 0 && <MultiPick label="담당" options={ownerOpts} value={fOwner} onChange={setFOwner} />}
+          {catOpts.some(Boolean) && <MultiPick label="비용 항목" options={catOpts} value={fCat} onChange={setFCat} />}
+          {shopOpts.length > 0 && <MultiPick label="구매처" options={shopOpts} value={fShop} onChange={setFShop} />}
           <select aria-label="완료로 거르기" className="field" style={{ width: "auto", minHeight: 36, fontSize: fs(13), padding: "0 8px" }} value={fDone} onChange={(e) => setFDone(e.target.value as "" | "done" | "todo")}>
             <option value="">완료 전체</option>
             <option value="todo">미완료</option>
@@ -419,7 +455,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
                 {shown.length}개 · 가격 합계 <b className="num" style={{ color: "var(--blue-t)" }}>{won(shown.reduce((n, i) => n + (Number(i.price) || 0), 0))}</b>
                 {" "}(남은 것 {shown.filter((i) => !i.done).length}개)
               </span>
-              <button className="mini" type="button" style={{ minHeight: 32 }} onClick={() => { setFOwner(""); setFShop(""); setFDone(""); }}>전체 보기</button>
+              <button className="mini" type="button" style={{ minHeight: 32 }} onClick={() => { setFOwner([]); setFShop([]); setFCat([]); setFDone(""); }}>전체 보기</button>
             </>
           )}
         </div>
