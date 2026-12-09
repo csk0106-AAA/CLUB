@@ -120,7 +120,7 @@ const patch = z.object({
   audience: audienceInput.optional(), // 공개 대상(비우면 전체 회원)
   club: z.string().trim().max(40).optional(), // 클럽 일정의 클럽(""= 없음)
   pinned: z.boolean().optional(), // 회원 일정 목록 맨 위에 고정
-  showPrep: z.boolean().optional(), // 준비목록을 회원에게 보이기
+  showPrep: z.union([z.boolean(), z.literal("owner")]).optional(), // 준비목록을 회원에게 보이기("owner" = 담당자에게 자기 항목만)
   showCosts: z.boolean().optional(), // 비용을 회원에게 보이기
   supports: supportsInput.optional(), // 지원금(연·월회비 지원, 회원 지원)
   photoLimit: z.string().regex(/^(\d{1,4})?$/).optional(), // 사진첩 최대 장수("" = 참석 인원 × 10장 × 일수)
@@ -150,7 +150,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     // 상태값은 공개 여부와 같은 뜻: 공개 / 초안
     ...(published === undefined ? {} : { published: String(published), status: published ? "공개" : "초안" }),
     ...(pinned === undefined ? {} : { pinned: String(pinned) }),
-    ...(showPrep === undefined ? {} : { showPrep: showPrep ? "true" : "" }),
+    ...(showPrep === undefined ? {} : { showPrep: showPrep === "owner" ? "owner" : showPrep ? "true" : "" }),
     ...(showCosts === undefined ? {} : { showCosts: showCosts ? "true" : "" }),
     // 보낸 항목만 바꾸고 나머지는 지금 값(없으면 유형 기본값) 그대로
     ...(visibility === undefined ? {} : { visibility: JSON.stringify(((cur) => Object.fromEntries(VIS_KEYS.map((k) => [k, typeof visibility[k] === "boolean" ? visibility[k] : cur[k]])))(readVisibility(before))) }),

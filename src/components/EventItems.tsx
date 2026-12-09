@@ -17,12 +17,16 @@ type Kind = "schedule" | "prep" | "costs";
 type Item = Record<string, string | number | boolean> & { id: string };
 type Note = { tone: "bad" | "info"; text: string } | null;
 // 준비목록·비용을 보는 사람: 관리자만 / 참석자(showX) / 모든 회원(showX + 미응답·불참에게도 공개 visibility[k])
-type Who = "admin" | "attend" | "all";
+type Who = "admin" | "attend" | "all" | "owner";
 const WHO: { k: Who; l: string; d: string }[] = [
   { k: "admin", l: "관리자만", d: "회원 화면에는 보이지 않아요." },
   { k: "attend", l: "참석자", d: "참석한 회원의 일정 화면에 보여요(읽기만). 미응답·불참 회원에게는 잠겨 보여요." },
   { k: "all", l: "모든 회원", d: "공개 대상 회원 모두에게 보여요(읽기만). 참석하지 않은 회원도 봐요." },
+  // 준비목록만: 담당 칸에 이름이 적힌 회원에게 자기 항목만
+  { k: "owner", l: "담당자", d: "담당 칸에 이름이 적힌 회원에게 자기 항목만 보여요(읽기만). 참석 여부와 상관없어요." },
 ];
+// 준비목록 담당·구매처 칸의 이름들(“홍길동, 김철수”처럼 여러 명이면 나눠서)
+const names = (v: unknown) => String(v ?? "").split(/[,，·/]+/).map((x) => x.trim()).filter(Boolean);
 
 const BLANK: Record<Kind, Record<string, string | number | boolean>> = {
   schedule: { at: "", title: "" },
@@ -91,7 +95,7 @@ function PrepFiles({ eventId, canEdit }: { eventId: string; canEdit: boolean }) 
           </>
         )}
       </div>
-      <span className="small">사진·문서(pdf, 오피스, hwp, zip, txt)를 하나에 4MB까지, 일정 하나에 20개까지 올려요. 위 “보는 사람”이 참석자나 모든 회원이면 그 회원도 내려받을 수 있어요.</span>
+      <span className="small">사진·문서(pdf, 오피스, hwp, zip, txt)를 하나에 4MB까지, 일정 하나에 20개까지 올려요. 위 “보는 사람”이 참석자나 모든 회원이면 그 회원도, 담당자면 담당으로 이름이 적힌 회원만 내려받을 수 있어요.</span>
       <ActionNote msg={msg} />
       {files && files.length === 0 && <span className="small">아직 올린 파일이 없어요.</span>}
       {files && files.length > 0 && (
@@ -132,14 +136,18 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
   const [income, setIncome] = useState(0); // 총회비 = 참석자 회비 합계 + 지원금
   // 비용 메모 보기·고치기 창(목록에는 메모 아이콘만)
   const [memoOf, setMemoOf] = useState<{ id: string; item: string; text: string } | null>(null);
-  // 비용 목록 순서: ⠿ 손잡이를 끌어서(또는 방향키로) 바꾸고 바로 저장
+  // 비용·준비목록 순서: ⠿ 손잡이를 끌어서(또는 방향키로) 바꾸고 바로 저장
   const ds = useDragSort(items ?? [], (next) => {
     setItems(next);
     api(base, { method: "PUT", body: { ids: next.map((x) => x.id) } }).then((r) => {
       if (!r.ok) { setNote({ tone: "bad", text: `순서를 저장하지 못했어요. ${r.error}` }); load(); }
     });
   });
-  const dragCosts = kind === "costs" && canEdit && (items?.length ?? 0) > 1;
+  // 준비목록 모아 보기: 담당·구매처로 거르기(거르는 중에는 끌어서 옮기기를 쉰다)
+  const [fOwner, setFOwner] = useState("");
+  const [fShop, setFShop] = useState("");
+  const filtered = kind === "prep" && !!(fOwner || fShop);
+  const dragOn = kind !== "schedule" && canEdit && !filtered && (items?.length ?? 0) > 1;
   const [fee, setFee] = useState("");
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState("");
@@ -171,9 +179,9 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
     if (kind !== "schedule") {
       const ev = await api<{ event: Record<string, unknown> }>(`/api/admin/events/${eventId}`);
       if (ev.ok) {
-        const shown = ev.data.event[kind === "prep" ? "showPrep" : "showCosts"] === "true";
+        const sv = ev.data.event[kind === "prep" ? "showPrep" : "showCosts"];
         const vis = readVisibility(ev.data.event as { type?: string; visibility?: string })[kind === "prep" ? "prep" : "costs"];
-        setWho(!shown ? "admin" : vis ? "all" : "attend");
+        setWho(kind === "prep" && sv === "owner" ? "owner" : sv !== "true" ? "admin" : vis ? "all" : "attend");
       }
     }
     if (kind === "prep") {
@@ -248,7 +256,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
     setWho(next);
     setWhoBusy(true);
     setWhoSaved(false);
-    const r = await api(`/api/admin/events/${eventId}`, { method: "PATCH", body: { [flag]: next !== "admin", visibility: { [kind === "prep" ? "prep" : "costs"]: next === "all" } } });
+    const r = await api(`/api/admin/events/${eventId}`, { method: "PATCH", body: { [flag]: next === "owner" ? "owner" : next !== "admin", visibility: { [kind === "prep" ? "prep" : "costs"]: next === "all" } } });
     setWhoBusy(false);
     if (!r.ok) {
       setWho(prev);
@@ -284,6 +292,9 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
 
   if (!items) return note ? <div className="msg bad" role="alert">{note.text}</div> : <p className="small">불러오는 중이에요…</p>;
 
+  const ownerOpts = [...new Set(items.flatMap((i) => names(i.owner)))].sort((a, b) => a.localeCompare(b, "ko"));
+  const shopOpts = [...new Set(items.flatMap((i) => names(i.shop)))].sort((a, b) => a.localeCompare(b, "ko"));
+  const shown = filtered ? items.filter((i) => (!fOwner || names(i.owner).includes(fOwner)) && (!fShop || names(i.shop).includes(fShop))) : items;
   const totalBudget = kind === "costs" ? items.reduce((n, i) => n + Number(i.budget), 0) : 0;
   const totalSpent = kind === "costs" ? items.reduce((n, i) => n + Number(i.spent), 0) : 0;
   // 1인 회비 제안: (예산 합계 - 지원금)을 참석 인원으로 나누고 천 원 단위로 올린다.
@@ -297,7 +308,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
         <span id={`who-${kind}-l`} className="small" style={{ fontWeight: 700, whiteSpace: "nowrap" }}>보는 사람</span>
         <div className="seg" role="group" aria-labelledby={`who-${kind}-l`}>
-          {WHO.map((x) => (
+          {WHO.filter((x) => x.k !== "owner" || kind === "prep").map((x) => (
             <button key={x.k} type="button" aria-pressed={who === x.k} disabled={!canEdit || whoBusy} onClick={() => setAudience(x.k)} style={{ minHeight: 36, padding: "0 12px" }}>{x.l}</button>
           ))}
         </div>
@@ -325,7 +336,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
           {feeNote && <span className="small" role={feeNote.tone === "bad" ? "alert" : "status"} style={{ whiteSpace: "normal", fontSize: fs(12), fontWeight: 600, color: feeNote.tone === "bad" ? "var(--red-t)" : "var(--green-t)" }}>{feeNote.tone === "info" ? "✓ " : ""}{feeNote.text}</span>}
         </span>
       )}
-      {kind === "prep" && <span className="small" style={{ fontSize: fs(12) }}>끝낸 것은 체크해 주세요. “비용 항목”을 고르면 완료 체크된 준비물의 가격이 같은 이름의 비용 항목 집행 금액에 더해져요.</span>}
+      {kind === "prep" && <span className="small" style={{ fontSize: fs(12) }}>끝낸 것은 체크해 주세요. “비용 항목”을 고르면 완료 체크된 준비물의 가격이 같은 이름의 비용 항목 집행 금액에 더해져요. ⠿ 손잡이를 끌어서 순서를 바꿀 수 있어요.</span>}
 
       {kind === "costs" && (
         // 요약: 한 카드에 작게. 1줄 예산 합계 · 집행 합계 / 2줄 총회비-예산합계 · 총회비-집행합계
@@ -362,24 +373,52 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
           {canEdit && <button className="btn" type="button" aria-haspopup="dialog" style={{ width: "auto", minHeight: 36, padding: "0 12px", fontSize: fs(13) }} onClick={() => { setErr(""); setOpen(true); }}>+ 준비 목록 추가</button>}
         </div>
       )}
+      {kind === "prep" && items.length > 0 && (ownerOpts.length > 0 || shopOpts.length > 0) && (
+        // 모아 보기: 담당·구매처로 거르면 그 항목만, 개수와 가격 합계
+        <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <span className="small" style={{ fontWeight: 700, whiteSpace: "nowrap" }}>모아 보기</span>
+          {ownerOpts.length > 0 && (
+            <select aria-label="담당으로 거르기" className="field" style={{ width: "auto", minHeight: 36, fontSize: fs(13), padding: "0 8px" }} value={fOwner} onChange={(e) => setFOwner(e.target.value)}>
+              <option value="">담당 전체</option>
+              {ownerOpts.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          )}
+          {shopOpts.length > 0 && (
+            <select aria-label="구매처로 거르기" className="field" style={{ width: "auto", minHeight: 36, fontSize: fs(13), padding: "0 8px" }} value={fShop} onChange={(e) => setFShop(e.target.value)}>
+              <option value="">구매처 전체</option>
+              {shopOpts.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          )}
+          {filtered && (
+            <>
+              <span className="small" role="status" style={{ fontSize: fs(12) }}>
+                {shown.length}개 · 가격 합계 <b className="num" style={{ color: "var(--blue-t)" }}>{won(shown.reduce((n, i) => n + (Number(i.price) || 0), 0))}</b>
+                {" "}(남은 것 {shown.filter((i) => !i.done).length}개)
+              </span>
+              <button className="mini" type="button" style={{ minHeight: 32 }} onClick={() => { setFOwner(""); setFShop(""); }}>전체 보기</button>
+            </>
+          )}
+        </div>
+      )}
+      {filtered && shown.length === 0 && <div className="msg info">고른 조건에 맞는 준비물이 없어요.</div>}
       {items.length === 0 && <div className="msg info">아직 {TITLE[kind]} 항목이 없어요. “+ {TITLE[kind]} 추가”로 넣어 주세요.</div>}
       <div className="tblw">
         <table className="tbl compact stack" style={{ minWidth: kind === "costs" ? 680 : kind === "prep" ? 660 : 520 }}>
           <thead>
             <tr>
               {kind === "schedule" && <><th>일시</th><th>내용</th></>}
-              {kind === "prep" && <><th>완료</th><th>비용 항목</th><th>준비물</th><th>가격(원)</th><th>담당</th><th>구매처</th></>}
-              {kind === "costs" && <>{dragCosts && <th style={{ width: 44 }}><span className="sr-only">순서</span></th>}<th>항목</th><th>예산(원)</th><th>집행(원)</th><th>담당</th><th>메모</th></>}
+              {kind === "prep" && <>{dragOn && <th style={{ width: 44 }}><span className="sr-only">순서</span></th>}<th>완료</th><th>비용 항목</th><th>준비물</th><th>가격(원)</th><th>담당</th><th>구매처</th></>}
+              {kind === "costs" && <>{dragOn && <th style={{ width: 44 }}><span className="sr-only">순서</span></th>}<th>항목</th><th>예산(원)</th><th>집행(원)</th><th>담당</th><th>메모</th></>}
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {items.map((i, idx) => {
+            {shown.map((i, idx) => {
               const d = draft[i.id] ?? i;
-              const row = kind === "costs" ? ds.item(idx) : null;
+              const row = dragOn ? ds.item(idx) : null;
               return (
                 <tr key={i.id} ref={row?.ref} style={row?.style}>
-                  {dragCosts && <td data-label="" style={{ padding: "0 2px" }}><DragHandle plain {...ds.handle(idx, String(i.item))} /></td>}
+                  {dragOn && <td data-label="" style={{ padding: "0 2px" }}><DragHandle plain {...ds.handle(idx, String(i.item))} /></td>}
                   {kind === "schedule" && (
                     <>
                       <td><DateField mode="datetime" ariaLabel="일시" style={{ minWidth: 230 }} inputStyle={{ minHeight: 44 }} value={String(d.at)} disabled={!canEdit} onChange={(v) => set(i.id, "at", v)} /></td>
@@ -397,13 +436,13 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
                       </td>
                       <td className="wide o3" data-label="준비물"><input aria-label="준비물" className="field" style={{ ...cs, minWidth: 120, textDecoration: i.done ? "line-through" : undefined }} value={String(d.item)} disabled={!canEdit} onChange={(e) => set(i.id, "item", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
                       <td className="nar o2" data-label="가격(원)"><CalcField aria-label="가격" className="field num" style={{ ...cs, width: 100 }} value={Number(d.price ?? 0)} disabled={!canEdit} onChange={(n) => set(i.id, "price", n)} onCommit={(n) => save(i.id, { price: n })} /></td>
-                      <td className="nar o4" data-label="담당"><input aria-label="담당" className="field" style={{ ...cs, width: 80 }} value={String(d.owner)} disabled={!canEdit} onChange={(e) => set(i.id, "owner", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
+                      <td className="nar o4" data-label="담당"><input aria-label="담당" className="field" style={{ ...cs, width: 120 }} value={String(d.owner)} disabled={!canEdit} onChange={(e) => set(i.id, "owner", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
                       <td className="nar o5" data-label="구매처"><input aria-label="구매처" className="field" style={{ ...cs, width: 110 }} value={String(d.shop ?? "")} disabled={!canEdit} onChange={(e) => set(i.id, "shop", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
                     </>
                   )}
                   {kind === "costs" && (
                     <>
-                      <td className={dragCosts ? "main" : "wide"} data-label="항목"><input aria-label="항목" className="field" style={{ ...cs, minWidth: 130 }} value={String(d.item)} disabled={!canEdit} onChange={(e) => set(i.id, "item", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
+                      <td className={dragOn ? "main" : "wide"} data-label="항목"><input aria-label="항목" className="field" style={{ ...cs, minWidth: 130 }} value={String(d.item)} disabled={!canEdit} onChange={(e) => set(i.id, "item", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
                       <td data-label="예산(원)"><CalcField aria-label="예산" className="field num" style={{ ...cs, width: 110 }} value={Number(d.budget) || 0} disabled={!canEdit} onChange={(n) => set(i.id, "budget", n)} onCommit={(n) => save(i.id, { budget: n })} /></td>
                       <td data-label="집행(원)">
                         {/* 집행 칸에는 합계(직접 적은 집행 + 준비목록에서 완료된 같은 항목 가격)를 보여 준다.

@@ -32,7 +32,8 @@ export const ITEMS: Record<ItemKind, Def> = {
     schema: z
       .object({ item: str(100).min(1), owner: str(40).default(""), done: z.boolean().default(false), category: str(100).default(""), price: money.default(0), shop: str(100).default("") })
       .transform((v) => ({ item: v.item, owner: v.owner, done: String(v.done), category: v.category, price: String(v.price), shop: v.shop })),
-    sort: (a, b) => Number(a.done === "true") - Number(b.done === "true") || a.item.localeCompare(b.item, "ko"),
+    // 관리자가 끌어서 정한 순서(order), 순서가 없는 예전 항목은 뒤에 이름 순
+    sort: (a, b) => (Number(a.order) || 1e9) - (Number(b.order) || 1e9) || a.item.localeCompare(b.item, "ko"),
     view: (r) => ({ id: r.id, item: r.item, owner: r.owner, done: r.done === "true", category: r.category ?? "", price: Number(r.price) || 0, shop: r.shop ?? "" }),
   },
   costs: {
@@ -82,4 +83,10 @@ export function prepLinks(prep: Row[], eventId: string): Map<string, number> {
     if (p.eventId === eventId && c) m.set(c, (m.get(c) ?? 0) + 1);
   }
   return m;
+}
+
+// 준비목록 "보는 사람: 담당자" — 담당 칸에 이 회원 이름이 들어 있으면 그 회원의 항목(여러 명은 "홍길동, 김철수"처럼)
+export function isPrepOwner(owner: string | undefined, name: string | undefined): boolean {
+  const n = (name ?? "").replace(/\s+/g, "");
+  return n.length >= 2 && (owner ?? "").replace(/\s+/g, "").includes(n);
 }

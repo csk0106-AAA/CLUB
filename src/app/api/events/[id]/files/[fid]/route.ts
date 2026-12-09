@@ -4,6 +4,7 @@ import { eventVisible } from "@/lib/audience";
 import { fileResponse } from "@/lib/event-files";
 import { getStore } from "@/lib/store";
 import { canPreviewEvent } from "@/lib/event-preview";
+import { isPrepOwner } from "@/lib/items";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string; fi
   const files = one ? [one] : [];
   const me = members.find((m) => m.id === g.s.mid);
   const e = events.find((x) => x.id === id && eventVisible(x, me ?? g.s.mid));
-  if (!e || e.showPrep !== "true") return bad("파일을 찾을 수 없어요.", 404);
-  // 준비목록이 미응답·불참에게 닫혀 있으면 참석한 회원만(lib/event-visibility.ts)
-  if (visLocked(e, false).includes("prep")) {
+  if (!e || (e.showPrep !== "true" && e.showPrep !== "owner")) return bad("파일을 찾을 수 없어요.", 404);
+  // "담당자" 모드: 준비목록 담당으로 이름이 적힌 회원만(관리하는 사람은 미리보기로)
+  if (e.showPrep === "owner") {
+    const mine = (await s.list("EventPrep")).some((x) => x.eventId === id && isPrepOwner(x.owner, me?.name));
+    if (!mine && !(await canPreviewEvent(e, me, g.s.mid))) return bad("파일을 찾을 수 없어요.", 404);
+  } else if (visLocked(e, false).includes("prep")) {
+    // 준비목록이 미응답·불참에게 닫혀 있으면 참석한 회원만(lib/event-visibility.ts)
     const going = (await s.list("EventApplies")).some((x) => x.eventId === id && x.memberId === g.s.mid && x.answer === "참석");
     if (!going && !(await canPreviewEvent(e, me, g.s.mid))) return bad("파일을 찾을 수 없어요.", 404);
   }

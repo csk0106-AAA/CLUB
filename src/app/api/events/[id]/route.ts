@@ -11,7 +11,7 @@ import { isAttend, joinView, latestJoin } from "@/lib/club-requests";
 import { memberClubs } from "@/lib/lists";
 import { fixLegacyTypes } from "@/lib/event-migrate";
 import { isGuest } from "@/lib/member-kind";
-import { ITEMS } from "@/lib/items";
+import { isPrepOwner, ITEMS } from "@/lib/items";
 import { fileMeta, listEventFileMeta } from "@/lib/event-files";
 import { getStore } from "@/lib/store";
 import { canPreviewEvent } from "@/lib/event-preview";
@@ -75,15 +75,17 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     ? Array.from({ length: dayN }, (_, i) => ({ days: i + 1, amount: feeFor(e, { kind: me?.kind, position: me?.position }, i + 1) })).filter((x) => payable(x.amount))
     : [];
   // 관리자가 "참석자에게 보이기"를 켠 준비목록·비용(읽기만, 미응답·불참은 항목별 공개 범위를 따른다)
-  const showPrep = e.showPrep === "true" && !locked.includes("prep");
+  // "담당자" 모드: 담당 칸에 내 이름이 있는 항목만(참석 여부와 상관없이, 미리보기는 모두)
+  const ownerMode = e.showPrep === "owner";
+  const showPrep = (e.showPrep === "true" && !locked.includes("prep")) || ownerMode;
   const showCosts = e.showCosts === "true" && !locked.includes("costs");
   const [prepRows, costRows] = await Promise.all([showPrep ? s.list("EventPrep") : [], showCosts ? s.list("EventCosts") : []]);
-  const prep = showPrep
-    ? prepRows.filter((r) => r.eventId === id).map((r) => ITEMS.prep.view(r)).sort((a, b) => Number(a.done) - Number(b.done))
-    : null;
+  const prepMine = prepRows.filter((r) => r.eventId === id && (!ownerMode || preview || isPrepOwner(r.owner, me?.name))).sort(ITEMS.prep.sort);
+  const prepOn = showPrep && (!ownerMode || preview || prepMine.length > 0);
+  const prep = prepOn ? prepMine.map((r) => ITEMS.prep.view(r)) : null;
   const costs = showCosts ? costRows.filter((r) => r.eventId === id).sort(ITEMS.costs.sort).map((r) => ITEMS.costs.view(r)) : null;
   // 준비목록 파일(준비목록을 보일 때만, 내용은 /api/events/[id]/files/[fid] 로 내려받는다)
-  const prepFiles = showPrep
+  const prepFiles = prepOn
     ? (await listEventFileMeta(id)).sort((p, q) => (p.createdAt ?? "").localeCompare(q.createdAt ?? ""))
       .map((r) => fileMeta(r, (mid) => members.find((m) => m.id === mid)?.name ?? ""))
     : null;

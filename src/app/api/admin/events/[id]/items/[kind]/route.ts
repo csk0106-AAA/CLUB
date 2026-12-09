@@ -35,18 +35,18 @@ export async function POST(req: Request, ctx: Ctx) {
   if (!parsed.success) return bad("입력값을 확인해 주세요.");
   const s = await getStore();
   if (!(await s.list("Events")).some((e) => e.id === id)) return bad("일정을 찾을 수 없어요.", 404);
-  // 비용은 새 항목을 목록 맨 뒤에 둔다(끌어서 정한 순서 다음)
-  const order = kind === "costs" ? { order: String((await s.list(def.tab)).filter((r) => r.eventId === id).reduce((n, r) => Math.max(n, Number(r.order) || 0), 0) + 1) } : {};
+  // 비용·준비목록은 새 항목을 목록 맨 뒤에 둔다(끌어서 정한 순서 다음)
+  const order = kind === "costs" || kind === "prep" ? { order: String((await s.list(def.tab)).filter((r) => r.eventId === id).reduce((n, r) => Math.max(n, Number(r.order) || 0), 0) + 1) } : {};
   const row = await s.insert(def.tab, { ...parsed.data, ...order, eventId: id });
   if (kind === "prep" || kind === "costs") await syncPrepToCosts(id);
   return NextResponse.json({ item: def.view(row) });
 }
 
-// 비용 목록 순서 바꾸기(끌어서 옮기기): 보낸 순서대로 order 를 1부터 매긴다
+// 비용·준비목록 순서 바꾸기(끌어서 옮기기): 보낸 순서대로 order 를 1부터 매긴다
 const orderBody = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(500) });
 export async function PUT(req: Request, ctx: Ctx) {
   const { id, kind } = await ctx.params;
-  if (kind !== "costs") return bad("순서를 바꿀 수 없는 목록이에요.", 404);
+  if (kind !== "costs" && kind !== "prep") return bad("순서를 바꿀 수 없는 목록이에요.", 404);
   const def = ITEMS[kind];
   const g = await guardEv(ctx, def.perm);
   if ("err" in g) return g.err;

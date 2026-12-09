@@ -17,7 +17,7 @@ export type EventTemplate = {
   endsAt: string;
   event: Record<string, string>;
   schedule: { at: string; title: string; place: string; memo: string }[];
-  prep: { item: string; owner: string; category: string; price: string; shop?: string }[];
+  prep: { item: string; owner: string; category: string; price: string; shop?: string; order?: string }[];
   costs: { item: string; budget: string; owner: string; memo: string; order: string }[];
   activities: { templateId: string; templateVersion: string; config: string; order: string; startsAt: string; endsAt: string }[];
 };
@@ -51,7 +51,7 @@ export async function saveTemplate(eventId: string): Promise<EventTemplate | nul
     startsAt: ev.startsAt ?? "", endsAt: ev.endsAt ?? "",
     event: Object.fromEntries(EV_FIELDS.map((k) => [k, ev[k] ?? ""])),
     schedule: mine(sched).sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "")).map((r) => ({ at: r.at ?? "", title: r.title ?? "", place: r.place ?? "", memo: r.memo ?? "" })),
-    prep: mine(prep).map((r) => ({ item: r.item ?? "", owner: r.owner ?? "", category: r.category ?? "", price: r.price ?? "", shop: r.shop ?? "" })),
+    prep: mine(prep).map((r) => ({ item: r.item ?? "", owner: r.owner ?? "", category: r.category ?? "", price: r.price ?? "", shop: r.shop ?? "", order: r.order ?? "" })),
     costs: mine(costs).map((r) => ({ item: r.item ?? "", budget: r.budget ?? "", owner: r.owner ?? "", memo: r.memo ?? "", order: r.order ?? "" })),
     activities: mine(acts).sort((a, b) => Number(a.order || 0) - Number(b.order || 0)).map((r) => ({
       templateId: r.templateId ?? "", templateVersion: r.templateVersion ?? "", config: r.config ?? "", order: r.order ?? "", startsAt: r.startsAt ?? "", endsAt: r.endsAt ?? "",
@@ -101,7 +101,7 @@ export function templateEventFields(t: EventTemplate, days: number, keepAccount:
 export async function fillFromTemplate(eventId: string, t: EventTemplate, days: number): Promise<void> {
   const s = await getStore();
   for (const r of t.schedule) await s.insert("EventSchedule", { eventId, at: shiftDate(r.at, days), title: r.title, place: r.place, memo: r.memo });
-  for (const r of t.prep) await s.insert("EventPrep", { eventId, item: r.item, owner: r.owner, done: "", category: r.category, price: r.price, shop: r.shop ?? "" });
+  for (const r of t.prep) await s.insert("EventPrep", { eventId, item: r.item, owner: r.owner, done: "", category: r.category, price: r.price, shop: r.shop ?? "", order: r.order ?? "" });
   for (const r of t.costs) await s.insert("EventCosts", { eventId, item: r.item, budget: r.budget, spent: "0", spentBase: "0", status: "", owner: r.owner, memo: r.memo, order: r.order });
   for (const r of t.activities) {
     await s.insert("EventActivities", {
