@@ -157,7 +157,7 @@ function MultiPick({ label, options, value, onChange }: { label: string; options
     return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
   }, [open]);
   const shown = (v: string) => v || "(없음)";
-  const text = !value.length ? `${label} 전체` : value.length === 1 ? shown(value[0]) : `${shown(value[0])} 외 ${value.length - 1}`;
+  const text = !value.length ? `${label}전체` : value.length === 1 ? shown(value[0]) : `${shown(value[0])} 외 ${value.length - 1}`;
   return (
     <span ref={box} style={{ position: "relative", display: "inline-block" }}>
       <button type="button" className="field" aria-haspopup="true" aria-expanded={open} aria-label={`${label}으로 거르기`}
@@ -442,10 +442,10 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
         <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <span className="small" style={{ fontWeight: 700, whiteSpace: "nowrap" }}>모아 보기</span>
           {ownerOpts.length > 0 && <MultiPick label="담당" options={ownerOpts} value={fOwner} onChange={setFOwner} />}
-          {catOpts.some(Boolean) && <MultiPick label="비용 항목" options={catOpts} value={fCat} onChange={setFCat} />}
+          {catOpts.some(Boolean) && <MultiPick label="비용" options={catOpts} value={fCat} onChange={setFCat} />}
           {shopOpts.length > 0 && <MultiPick label="구매처" options={shopOpts} value={fShop} onChange={setFShop} />}
           <select aria-label="완료로 거르기" className="field" style={{ width: "auto", minHeight: 36, fontSize: fs(13), padding: "0 8px" }} value={fDone} onChange={(e) => setFDone(e.target.value as "" | "done" | "todo")}>
-            <option value="">완료 전체</option>
+            <option value="">완료전체</option>
             <option value="todo">미완료</option>
             <option value="done">완료</option>
           </select>
