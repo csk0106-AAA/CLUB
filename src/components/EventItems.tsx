@@ -495,7 +495,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
                         </select>
                       </td>
                       <td className="wide o3" data-label="준비물"><GrowText aria-label="준비물" className="field" style={{ ...cs, minWidth: 120, textDecoration: i.done ? "line-through" : undefined }} value={String(d.item)} disabled={!canEdit} onChange={(v) => set(i.id, "item", v)} onBlur={() => save(i.id)} /></td>
-                      <td className="nar o2" data-label="가격(원)"><CalcField aria-label="가격" className="field num" style={{ ...cs, width: 100 }} value={Number(d.price ?? 0)} formula={String(d.priceExpr ?? "")} disabled={!canEdit} onChange={(n) => set(i.id, "price", n)} onCommit={(n, f) => save(i.id, { price: n, priceExpr: f })} /></td>
+                      <td className="nar o2" data-label="가격(원)"><CalcField aria-label="가격" className="field num" style={{ ...cs, width: 100 }} value={Number(d.price ?? 0)} formula={String(d.priceExpr ?? "")} negative disabled={!canEdit} onChange={(n) => set(i.id, "price", n)} onCommit={(n, f) => save(i.id, { price: n, priceExpr: f })} /></td>
                       <td className="nar o4" data-label="담당"><input aria-label="담당" className="field" style={{ ...cs, width: 120 }} value={String(d.owner)} disabled={!canEdit} onChange={(e) => set(i.id, "owner", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
                       <td className="nar o5" data-label="구매처"><input aria-label="구매처" className="field" style={{ ...cs, width: 110 }} value={String(d.shop ?? "")} disabled={!canEdit} onChange={(e) => set(i.id, "shop", e.target.value)} onBlur={() => save(i.id)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} /></td>
                     </>
@@ -563,7 +563,7 @@ function ItemsTable({ eventId, kind, canEdit, onSaved }: { eventId: string; kind
                   </select>
                 </div>
                 <div><label className="l" htmlFor="n-item">준비물</label><GrowText id="n-item" className="field" value={String(add.item)} onChange={(v) => setAdd({ ...add, item: v })} /></div>
-                <div><label className="l" htmlFor="n-price">가격(원)</label><CalcField id="n-price" className="field" value={Number(add.price ?? 0)} formula={String(add.priceExpr ?? "")} onChange={(n, f) => setAdd((a) => ({ ...a, price: n, priceExpr: f }))} /></div>
+                <div><label className="l" htmlFor="n-price">가격(원)</label><CalcField id="n-price" className="field" value={Number(add.price ?? 0)} formula={String(add.priceExpr ?? "")} negative onChange={(n, f) => setAdd((a) => ({ ...a, price: n, priceExpr: f }))} /></div>
                 <div><label className="l" htmlFor="n-owner">담당</label><input id="n-owner" className="field" value={String(add.owner)} onChange={(e) => setAdd({ ...add, owner: e.target.value })} /></div>
                 <div><label className="l" htmlFor="n-shop">구매처</label><input id="n-shop" className="field" value={String(add.shop ?? "")} onChange={(e) => setAdd({ ...add, shop: e.target.value })} /></div>
               </>

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 
 // 금액 칸 계산식: 엑셀처럼 "=3*5", "3+5", "=6/2", "=(3+2)*1000" 을 적으면 계산한 값(원 단위 정수)으로 바꾼다.
 //  쓸 수 있는 것: 숫자, + - * / ( ), 쉼표(1,000), ×·÷·x. 계산할 수 없으면 null.
-export function calcAmount(text: string): number | null {
+//  negative 가 true 면 마이너스 금액도 그대로 둔다(아니면 0 으로).
+export function calcAmount(text: string, negative = false): number | null {
   const s = text.trim().replace(/^=/, "").replace(/[,\s]/g, "").replace(/[×xX]/g, "*").replace(/÷/g, "/");
   if (!s || !/^[0-9+\-*/().]+$/.test(s)) return null;
   let i = 0;
@@ -36,20 +37,20 @@ export function calcAmount(text: string): number | null {
   try {
     const v = expr();
     if (i !== s.length || !Number.isFinite(v)) return null;
-    return Math.max(0, Math.round(v));
+    return negative ? Math.round(v) : Math.max(0, Math.round(v));
   } catch {
     return null;
   }
 }
 
 // 계산식인지(숫자만 적은 것은 아님): + - * / ( ) 가 들어 있으면 계산식
-export function isFormula(t: string): boolean {
+export function isFormula(t: string, negative = false): boolean {
   const s = t.trim().replace(/^=/, "").replace(/[,\s]/g, "").replace(/^-/, "");
-  return /[+\-*/×÷xX()]/.test(s) && calcAmount(t) != null;
+  return /[+\-*/×÷xX()]/.test(s) && calcAmount(t, negative) != null;
 }
 const normF = (t: string) => "=" + t.trim().replace(/^=/, "").trim();
 // 저장된 계산식이 지금 금액과 맞을 때만 보여 준다(금액을 다른 곳에서 바꿨으면 숨김)
-const liveF = (formula: string | undefined, value: number) => (formula && isFormula(formula) && calcAmount(formula) === value ? normF(formula) : "");
+const liveF = (formula: string | undefined, value: number, neg = false) => (formula && isFormula(formula, neg) && calcAmount(formula, neg) === value ? normF(formula) : "");
 
 // 칸 아래 작은 글씨로 계산식(엑셀처럼: 칸에는 결과, 누르면 계산식을 고칠 수 있다)
 function withFormula(input: React.ReactNode, shown: string) {
@@ -107,19 +108,20 @@ export function CalcText({ value, formula, onChange, ...rest }: {
 //  칸을 벗어나거나 Enter 를 누르면 계산한 숫자로 바꿔 보여 주고 onCommit(저장 등). 계산이 안 되면 원래 값으로 돌린다.
 //  formula 를 넘기면 계산식을 칸 아래에 보여 주고, 칸을 누르면 계산식으로 고친다. onChange·onCommit 둘째 값 = 계산식(없으면 "")
 //  휴대폰 숫자 자판에는 + * 가 없어서 inputMode 는 정하지 않는다(일반 자판).
-export function CalcField({ value, formula, onChange, onCommit, ...rest }: {
+export function CalcField({ value, formula, negative = false, onChange, onCommit, ...rest }: {
   value: number;
   formula?: string;
+  negative?: boolean; // 마이너스 금액(환불 등) 허용
   onChange?: (n: number, formula: string) => void;
   onCommit?: (n: number, formula: string) => void;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
-  const live = liveF(formula, value);
+  const live = liveF(formula, value, negative);
   const [focus, setFocus] = useState(false);
   const [text, setText] = useState(String(value));
   useEffect(() => { if (!focus) setText(String(value)); }, [value, focus]);
-  const fOf = (t: string) => (isFormula(t) ? normF(t) : "");
+  const fOf = (t: string) => (isFormula(t, negative) ? normF(t) : "");
   const finish = () => {
-    const n = text.trim() === "" ? 0 : calcAmount(text);
+    const n = text.trim() === "" ? 0 : calcAmount(text, negative);
     setFocus(false);
     const v = n ?? value;
     const f = n == null ? live : fOf(text);
@@ -137,7 +139,7 @@ export function CalcField({ value, formula, onChange, onCommit, ...rest }: {
       onChange={(e) => {
         const t = e.target.value;
         setText(t);
-        const n = t.trim() === "" ? 0 : calcAmount(t);
+        const n = t.trim() === "" ? 0 : calcAmount(t, negative);
         if (n != null) onChange?.(n, fOf(t));
       }}
       onBlur={(e) => { finish(); rest.onBlur?.(e); }}

@@ -14,6 +14,8 @@ type Def = {
 };
 
 const money = z.number().int().min(0).max(10_000_000_000);
+// 준비목록 가격은 환불·반품처럼 마이너스도 된다
+const signedMoney = z.number().int().min(-10_000_000_000).max(10_000_000_000);
 const str = (max: number) => z.string().trim().max(max);
 
 export const ITEMS: Record<ItemKind, Def> = {
@@ -30,7 +32,7 @@ export const ITEMS: Record<ItemKind, Def> = {
     tab: "EventPrep",
     perm: ["events"],
     schema: z
-      .object({ item: str(300).min(1), owner: str(40).default(""), done: z.boolean().default(false), category: str(100).default(""), price: money.default(0), shop: str(100).default(""), priceExpr: str(200).default("") })
+      .object({ item: str(300).min(1), owner: str(40).default(""), done: z.boolean().default(false), category: str(100).default(""), price: signedMoney.default(0), shop: str(100).default(""), priceExpr: str(200).default("") })
       .transform((v) => ({ item: v.item, owner: v.owner, done: String(v.done), category: v.category, price: String(v.price), shop: v.shop, priceExpr: v.priceExpr })),
     // 관리자가 끌어서 정한 순서(order), 순서가 없는 예전 항목은 뒤에 이름 순
     sort: (a, b) => (Number(a.order) || 1e9) - (Number(b.order) || 1e9) || a.item.localeCompare(b.item, "ko"),
