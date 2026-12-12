@@ -28,7 +28,8 @@ export async function GET() {
     if (!cfg || !ev) return [];
     const kind = activityKind(cfg);
     const run = await teamRunInfo(a);
-    const teamId = hostTeamOf(a, s.mid);
+    // 조별 진행이 꺼져 있으면 조 진행자도 활동 전체 진행자처럼(모두 함께 진행하는 중)
+    const teamId = run.on ? hostTeamOf(a, s.mid) : "";
     const team = teamId ? run.teams.find((t) => t.id === teamId) : undefined;
     let screen =
       kind === "who" ? `/host/${ev.id}/${a.id}`

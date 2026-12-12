@@ -56,12 +56,11 @@ export type Scope = {
 const deny = (error: string, status = 403) => NextResponse.json({ error }, { status });
 
 // 주소의 ?team= 으로 범위를 고른다. 조 진행자(g.team)는 늘 맡은 조로 고정되고, 다른 조를 부르면 403.
-//  조별 진행이 꺼져 있으면 예전처럼 활동 전체(조 진행자는 진행할 수 없다).
+//  조별 진행이 꺼져 있으면 예전처럼 활동 전체(조 진행자도 활동 전체를 진행한다: 모두 함께 진행하는 중이므로).
 export async function scopeOf(req: Request, act: Row, g: { team: string }, opts: { allowAll?: boolean } = {}): Promise<Scope | NextResponse> {
   const run = await teamRunInfo(act);
   const want = (new URL(req.url).searchParams.get("team") ?? "").trim();
   if (!run.on) {
-    if (g.team) return deny("조별 진행이 꺼져 있어요. 관리자가 팀 구성에서 “조별로 따로 진행”을 켜면 진행할 수 있어요.", 409);
     return { on: false, teamId: "", all: false, team: null, teams: [], inScope: () => true };
   }
   const inTeams = new Set(run.teams.flatMap((t) => t.memberIds));
@@ -107,8 +106,7 @@ async function hostLinkFor(a: Row, s: Session, teamName: string): Promise<HostLi
     if (run.on && teamName) teamId = run.teams.find((t) => t.name === teamName)?.id ?? "";
   } else {
     if (!isHost(a, s.mid)) return null;
-    teamId = hostTeamOf(a, s.mid);
-    if (teamId && !run.on) return null; // 조별 진행이 꺼져 있으면 조 진행자는 진행할 수 없다
+    teamId = run.on ? hostTeamOf(a, s.mid) : ""; // 조별 진행이 꺼져 있으면 조 진행자도 활동 전체를 진행한다
   }
   return { href: `${hostScreen(kind, a.eventId, a.id)}${teamId ? `?team=${encodeURIComponent(teamId)}` : ""}`, name: cfg.name, eventId: a.eventId, aid: a.id, teamId };
 }
