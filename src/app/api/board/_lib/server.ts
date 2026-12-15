@@ -48,6 +48,8 @@ export const canSee = (me: Me, p: Row) => inAudience(audienceOf(p), me.row.id, p
 // 회칙·회비·클럽 회비 글은 게시판에서 고치지 않는다(관리 화면에서 다시 올린다 — lib/published.ts 의 canManage).
 // 게시 기간이 지났거나 아직 안 된 글은 게시글 관리자(manage)도 고칠 수 있다(관리자 › 게시글관리에서 다시 게시)
 export const canEdit = (me: Me, p: Row) => !managedOf(p) && (me.isAll || p.authorId === me.row.id || isEditorOf(me, p) || (me.manage && !postLive(p)));
+// 게시글 내리기·다시 올리기: 작성자·편집자·게시글 관리자(회칙·회비 글 포함)
+export const canHide = (me: Me, p: Row) => me.manage || p.authorId === me.row.id || isEditorOf(me, p);
 // 지우기·편집자 바꾸기: 작성자와 모든권한만
 export const canOwn = (me: Me, p: Row) => !managedOf(p) && (me.isAll || p.authorId === me.row.id);
 // 응답 전체(결과)를 볼 수 있는 사람

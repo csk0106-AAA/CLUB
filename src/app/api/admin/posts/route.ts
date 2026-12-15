@@ -18,7 +18,7 @@ export async function GET() {
       .map((p) => ({
         id: p.id, form: p.form, title: p.title ?? "", authorName: nm.get(p.authorId) ?? "", createdAt: p.createdAt ?? "", updatedAt: p.updatedAt ?? "",
         notice: p.notice === "true", pinned: p.pinned === "true",
-        postFrom: p.postFrom ?? "", postUntil: p.postUntil ?? "", status: postStatus(p), // live 게시 중 / before 게시 전 / ended 게시 종료
+        postFrom: p.postFrom ?? "", postUntil: p.postUntil ?? "", status: postStatus(p), // live 게시 중 / before 게시 전 / ended 게시 종료 / hidden 내림
       })),
   });
 }

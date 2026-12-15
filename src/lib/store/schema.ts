@@ -185,6 +185,8 @@ export const TABS = {
     "audSeenAt",
     // postFrom·postUntil: 게시 기간(비면 계속 게시). 기간 밖이면 회원 게시판에 안 보임(lib/post-period.ts)
     "postFrom", "postUntil",
+    // hidden: "true" 면 내린 글(게시 기간과 상관없이 회원 게시판·홈·알림에 안 보임. 작성자·편집자·게시글 관리자는 본다)
+    "hidden",
   ],
   // 첨부 파일 내용(base64). 게시글 목록을 읽을 때 같이 읽지 않도록 따로 둔다.
   PostFiles: ["id", "postId", "name", "type", "size", "data", "createdAt"],

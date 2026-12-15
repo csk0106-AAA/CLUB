@@ -39,6 +39,14 @@ export default function PostPage({ params }: { params: Promise<{ id: string }> }
     router.replace("/board");
   }
 
+  async function hide(hidden: boolean) {
+    if (!d) return;
+    if (hidden && !window.confirm("이 게시글을 내릴까요?\n회원 게시판·홈·알림에서 보이지 않아요. 지우지는 않아서 관리자 › 게시글관리에서 보고 다시 올릴 수 있어요.")) return;
+    const r = await api(`/api/board/${encodeURIComponent(id)}/hide`, { body: { hidden } });
+    if (!r.ok) return setError(r.error);
+    load();
+  }
+
   const p = d?.post;
   // 회칙·회비 글은 올릴 때마다 "업데이트 시각 · 올린 사람", 일반 글은 고친 적이 있으면 업데이트 시각
   const edited = !!p && !!p.updatedAt && (p.updatedAt !== p.createdAt || p.form === "fee" || p.form === "rules");
@@ -66,6 +74,9 @@ export default function PostPage({ params }: { params: Promise<{ id: string }> }
             {p.notice && <span className="pill red" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><IconMegaphone size={13} />공지</span>}
             <span className="pill gray">{FORM_LABEL[p.form]}</span>
           </div>
+          {p.hidden && (
+            <div className="msg info" role="status">내린 글이에요. 회원 게시판·홈에는 보이지 않고 작성자와 관리자만 볼 수 있어요.</div>
+          )}
           <h1 className="title" style={{ overflowWrap: "anywhere" }}>{p.title}</h1>
           <span className="small">
             {edited ? "업데이트" : "작성"} {fmtDateTime(edited ? p.updatedAt : p.createdAt)} · {p.authorName || "운영진"}
@@ -98,9 +109,12 @@ export default function PostPage({ params }: { params: Promise<{ id: string }> }
 
           <Attachments files={p.files} />
 
-          {(editHref || d.canDelete) && (
+          {(editHref || d.canDelete || d.canHide) && (
             <div className="row" style={{ flexWrap: "wrap" }}>
               {editHref && <Link href={editHref} className="btn white" style={btn}>수정</Link>}
+              {d.canHide && (p.hidden
+                ? <button className="btn" type="button" style={btn} onClick={() => hide(false)}>다시 올리기</button>
+                : <button className="btn white" type="button" style={btn} title="지우지 않고 회원에게 안 보이게 해요" onClick={() => hide(true)}>게시글 내리기</button>)}
               {d.canDelete && <button className="btn red" type="button" style={btn} onClick={remove}>게시글 삭제</button>}
             </div>
           )}

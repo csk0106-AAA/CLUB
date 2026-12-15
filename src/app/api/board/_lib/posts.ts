@@ -12,7 +12,7 @@ import { clubText } from "@/lib/club-label";
 import { canManage, cleanAudience, manageHref, managedOf } from "@/lib/published";
 import { getSetting, getStore } from "@/lib/store";
 import type { Row } from "@/lib/store/types";
-import { audienceOf, canEdit, canOwn, canSeeResults, memberNames, readFiles, type Me } from "./server";
+import { audienceOf, canEdit, canHide, canOwn, canSeeResults, memberNames, readFiles, type Me } from "./server";
 import { newJoiners } from "./joiners";
 import { readEditors } from "@/lib/editors";
 import { talkCounts, talkOf } from "./talk";
@@ -255,7 +255,10 @@ export async function detail(me: Me, p: Row) {
       notice: p.notice === "true", pinned: p.pinned === "true", files: readFiles(p),
       authorId: p.authorId, authorName: names.get(p.authorId) ?? "", createdAt: p.createdAt, updatedAt: p.updatedAt,
       postFrom: p.postFrom ?? "", postUntil: p.postUntil ?? "", // 게시 기간(비면 계속)
+      hidden: p.hidden === "true", // 내린 글
     },
+    // 게시글 내리기·다시 올리기: 작성자·편집자·게시글 관리자
+    canHide: canHide(me, p),
     canEdit: canEdit(me, p),
     // 게시 뒤 새로 가입했는데 공개 대상에 없는 회원(고칠 수 있는 사람에게만)
     // (회칙·회비 글은 그 관리 화면을 쓸 수 있는 사람에게 — 관리 화면 "게시글 업데이트" 아래에 안내)

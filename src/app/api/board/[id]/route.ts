@@ -41,7 +41,9 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const parsed = await parsePost(raw, m.me, p.form);
   if (!parsed.ok) return bad(parsed.error, parsed.status);
   const s = await getStore();
-  await s.update("Posts", p.id, { ...parsed.v, updatedAt: new Date().toISOString() });
+  const reset0 = raw && typeof raw === "object" && "reset" in raw;
+  // 다시 게시하면 내린 글도 다시 보이게 한다
+  await s.update("Posts", p.id, { ...parsed.v, updatedAt: new Date().toISOString(), ...(reset0 ? { hidden: "" } : {}) });
   // 다시 게시(관리자 › 게시글관리): 고른 것만 초기화 — 투표·설문 응답 / 좋아요 등 반응 / 댓글
   const reset = raw && typeof raw === "object" && "reset" in raw ? (raw as { reset?: Record<string, unknown> }).reset : undefined;
   if (reset && typeof reset === "object") {

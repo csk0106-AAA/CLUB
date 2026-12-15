@@ -46,6 +46,7 @@ export type PostTalk = {
 export type PostFull = {
   id: string;
   postFrom?: string; postUntil?: string; // 게시 기간(비면 계속 게시)
+  hidden?: boolean; // 내린 글(회원에게 안 보임)
   form: Form;
   title: string;
   body: string;
@@ -73,6 +74,7 @@ export type PostDetail = {
   // 회칙·회비 글: 고칠 수 있는 사람에게만 관리 화면 주소(없으면 "")
   manageHref: string;
   canDelete: boolean;
+  canHide?: boolean; // 게시글 내리기·다시 올리기(작성자·편집자·게시글 관리자)
   editors?: { id: string; name: string }[]; // 편집자(작성자가 추가)
   canManageEditors?: boolean; // 편집자를 바꿀 수 있는지(작성자·모든권한)
   seeResults: boolean;
